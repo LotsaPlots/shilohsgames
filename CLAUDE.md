@@ -1,0 +1,18 @@
+# Shiloh's Games (shilohsgames.com)
+
+Games made by Shiloh, for young kids around age 8. Plain HTML/JS, no build step.
+This repo is public: keep personal details (names, ages, emails) out of commits.
+Hosted on GitHub Pages from `main` of LotsaPlots/shilohsgames; `CNAME` holds the domain.
+
+## Layout
+- `index.html`: the homepage. Add a card for every new game.
+- `games/<game-name>/index.html`: one folder per game, self-contained.
+
+## Rules for every game
+- **Home button, always on screen.** Every game has a fixed Home button (top-left,
+  `href="../../"`, above any overlay) that is visible during play, pause, menus and
+  end screens. Keep the game's own top-bar text out from under it. Copy the `#home`
+  markup and CSS from `games/leaf-blower-frenzy/index.html`.
+- Works with keyboard, mouse and touch, and on phone screens held sideways.
+- Write for young kids: short words, kind "try again" messages.
+- Commits use the GitHub no-reply email, never a real email address.

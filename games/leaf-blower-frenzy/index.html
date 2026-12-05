@@ -13,10 +13,18 @@
   }
   #stage { position: fixed; inset: 0; display: grid; place-items: center; }
   canvas { display: block; border-radius: 10px; }
-  #pause {
-    position: fixed; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0;
+  #pause, #home {
+    position: fixed; top: 10px; width: 44px; height: 44px; padding: 0; z-index: 5;
     font-size: 18px; border-radius: 50%; box-shadow: none;
   }
+  #pause { right: 10px; }
+  #home {
+    left: 10px; display: grid; place-items: center; text-decoration: none;
+    background: #fff4d9; border: 3px solid #d9691e;
+  }
+  #home:hover { background: #ffe3a6; }
+  #home:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  #home svg { width: 22px; height: 22px; }
   #overlay {
     position: fixed; inset: 0; display: grid; place-items: center; padding: 14px;
     background: rgba(14, 36, 20, .6); overflow: auto; touch-action: auto;
@@ -50,6 +58,10 @@
 <body>
 <div id="stage"><canvas id="c" aria-label="Leaf Blower Frenzy game"></canvas></div>
 <button id="pause" aria-label="Pause" hidden>❚❚</button>
+<!-- Every game on Shiloh's Games has this Home button, always on screen. -->
+<a id="home" href="../../" aria-label="Back to Shiloh's Games home page" title="Home">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8h-3v9h-5v-6h-2v6H6v-9z" fill="#c4480f"/></svg>
+</a>
 <div id="overlay"><div class="card" id="card"></div></div>
 
 <script>
@@ -107,12 +119,15 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LEAF_COLORS = ['#e8731a', '#d4411e', '#f0b323', '#c9821f', '#b5341c', '#f2952c'];
 const WET_COLORS = ['#6b3a1e', '#5a3320', '#70431b'];
 
-let scale = 1;
+let scale = 1, hudPad = 0;
 function resize() {
   const s = Math.min(innerWidth / W, innerHeight / H), dpr = Math.min(devicePixelRatio || 1, 2);
   cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
   cv.width = Math.round(W * s * dpr); cv.height = Math.round(H * s * dpr);
   scale = cv.width / W;
+  // keep the top-bar words out from under the Home and Pause buttons
+  const margin = (innerWidth - W * s) / 2, inGame = 64 - margin;
+  hudPad = Math.max(0, inGame / s);
 }
 addEventListener('resize', resize); resize();
 
@@ -176,7 +191,7 @@ function toGame(e) {
   return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
 }
 addEventListener('pointerdown', e => {
-  if (mode !== 'play' || e.target.closest('button')) return;
+  if (mode !== 'play' || e.target.closest('button, a')) return;
   if (e.pointerType === 'mouse') { if (e.button === 0) { mouse.down = true; Object.assign(mouse, toGame(e)); } return; }
   usingTouch = true;
   if (e.clientX < innerWidth / 2 && !stick) stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 };
@@ -502,13 +517,13 @@ function draw() {
     }
   }
   // heads-up display
-  text(`Level ${levelIndex + 1}: ${L.name}`, 18, 28, 22, '#fff8e7', 'left');
+  text(`Level ${levelIndex + 1}: ${L.name}`, 18 + hudPad, 28, 22, '#fff8e7', 'left');
   const pct = Math.min(1, cleared / need), bw = 250, bx = W / 2 - bw / 2 + 20;
   ctx.fillStyle = 'rgba(30,18,8,.85)'; rr(bx - 4, 12, bw + 8, 32, 16); ctx.fill();
   if (pct > 0) { ctx.fillStyle = '#f0a500'; rr(bx, 16, Math.max(24, bw * pct), 24, 12); ctx.fill(); }
   text(`${Math.floor(pct * 100)}% clean`, bx + bw / 2, 29, 17, '#fff', 'center');
   const sec = Math.ceil(timeLeft);
-  text(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, W - 90, 29, 28, timeLeft < 10 ? (Math.sin(clock * 10) > 0 ? '#ff6a55' : '#ffd1c9') : '#fff8e7', 'right');
+  text(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, W - 18 - hudPad, 29, 28, timeLeft < 10 ? (Math.sin(clock * 10) > 0 ? '#ff6a55' : '#ffd1c9') : '#fff8e7', 'right');
   let px = 18;
   for (const k in active) {
     ctx.fillStyle = 'rgba(30,18,8,.85)'; rr(px, H - 42, 140, 30, 15); ctx.fill();
