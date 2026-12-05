@@ -77,7 +77,7 @@ const SETTINGS = {
   blowReach: 190,
   blowWidth: 0.44,
   powerupEvery: 9,     // seconds between power-ups
-  goal: 0.85,          // how much of the park has to be clean
+  goal: 1,             // how much of the park has to be clean (1 = every leaf)
   goalSize: 135,       // how big the goal is
   goalPull: 140        // how far away the goal can suck in leaves
 };
@@ -86,17 +86,17 @@ const SETTINGS = {
 // obstacles: c = circle (x,y,r), b = box (x,y,w,h), pond = oval (x,y,rx,ry)
 const LEVELS = [
   { name: 'Little Lawn', goal: 'br', tip: 'Blow the leaves into the GOAL!', leaves: 70, time: 90, things: [] },
-  { name: 'Duck Pond', goal: 'bl', tip: 'Robots can\'t swim, but leaves can float!', leaves: 90, time: 100,
+  { name: 'Duck Pond', goal: 'bl', tip: 'Robots can\'t swim, but leaves can float!', leaves: 90, time: 120,
     things: [{ t: 'pond', x: 480, y: 310, rx: 125, ry: 80 }] },
   { name: 'Picnic Park', goal: 'tl', tip: 'Blow the leaves around the picnic tables!', leaves: 90, time: 130,
     things: [{ t: 'b', x: 250, y: 200, w: 90, h: 54 }, { t: 'b', x: 620, y: 200, w: 90, h: 54 },
              { t: 'b', x: 250, y: 400, w: 90, h: 54 }, { t: 'b', x: 620, y: 400, w: 90, h: 54 }] },
   { name: 'Windy Day', goal: 'tr', tip: 'Big gusts of wind will push the leaves around!', leaves: 110, time: 110, wind: true,
     things: [{ t: 'c', x: 270, y: 320, r: 34 }, { t: 'c', x: 690, y: 320, r: 34 }] },
-  { name: 'Soggy Leaves', goal: 'br', tip: 'Dark wet leaves are heavy. Get close to blow them!', leaves: 100, time: 120, wet: 0.4,
+  { name: 'Soggy Leaves', goal: 'br', tip: 'Dark wet leaves are heavy. Get close to blow them!', leaves: 100, time: 140, wet: 0.4,
     things: [{ t: 'pond', x: 300, y: 360, rx: 95, ry: 62 }, { t: 'c', x: 660, y: 250, r: 36 }] },
   { name: 'Leaf Storm', goal: 'bl', tip: 'More leaves keep falling from the sky!', leaves: 70, falling: 60, fallTime: 60,
-    time: 130, wind: true, wet: 0.15,
+    time: 150, wind: true, wet: 0.15,
     things: [{ t: 'c', x: 480, y: 320, r: 38 }, { t: 'b', x: 220, y: 310, w: 90, h: 54 }, { t: 'b', x: 650, y: 310, w: 90, h: 54 }] }
 ];
 
@@ -321,6 +321,11 @@ function step(dt) {
     f.vx += ax / f.m * dt; f.vy += ay / f.m * dt;
     const drag = Math.exp(-3 * dt); f.vx *= drag; f.vy *= drag; f.va *= Math.exp(-2.5 * dt);
     f.x += f.vx * dt; f.y += f.vy * dt; f.a += (f.va + Math.hypot(f.vx, f.vy) * .012) * dt;
+    // pond ripples slowly push floating leaves back to the shore, so none get stuck out of reach
+    for (const t of L.things) if (t.t === 'pond') {
+      const px = (f.x - t.x) / t.rx, py = (f.y - t.y) / t.ry, q = Math.hypot(px, py) || .01;
+      if (q < 1) { f.vx += px / q * 260 * dt; f.vy += py / q * 260 * dt; }
+    }
     pushOut(f, 7, false);
     keepInPark(f);
     if (f.z <= 0 && Math.hypot(f.x - goalX, f.y - goalY) < SETTINGS.goalSize) {
@@ -518,7 +523,7 @@ function draw() {
   }
   // heads-up display
   text(`Level ${levelIndex + 1}: ${L.name}`, 18 + hudPad, 28, 22, '#fff8e7', 'left');
-  const pct = Math.min(1, cleared / need), bw = 250, bx = W / 2 - bw / 2 + 20;
+  const pct = Math.min(1, cleared / total), bw = 250, bx = W / 2 - bw / 2 + 20;
   ctx.fillStyle = 'rgba(30,18,8,.85)'; rr(bx - 4, 12, bw + 8, 32, 16); ctx.fill();
   if (pct > 0) { ctx.fillStyle = '#f0a500'; rr(bx, 16, Math.max(24, bw * pct), 24, 12); ctx.fill(); }
   text(`${Math.floor(pct * 100)}% clean`, bx + bw / 2, 29, 17, '#fff', 'center');
@@ -572,7 +577,7 @@ function resume() { mode = 'play'; overlay.hidden = true; pauseBtn.hidden = fals
 function finish(won) {
   mode = 'end';
   if (!won) {
-    show(`<h2>Time's up!</h2><p>You got the park ${Math.floor(cleared / need * 100)}% clean. ${cleared / need > .7 ? 'So close! Try again!' : 'Give it another try!'}</p>
+    show(`<h2>Time's up!</h2><p>You got the park ${Math.floor(cleared / total * 100)}% clean. ${cleared / total > .7 ? 'So close! Try again!' : 'Give it another try!'}</p>
       <div class="row"><button data-act="level" data-i="${levelIndex}" data-main>Try again</button><button data-act="menu">All levels</button></div>`);
     return;
   }
