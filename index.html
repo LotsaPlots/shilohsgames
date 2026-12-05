@@ -70,8 +70,43 @@
       <span class="play">Play ▶</span>
     </div>
   </a>
+  <a class="game" href="games/chopping-wood/">
+    <svg viewBox="0 0 320 170" aria-hidden="true" style="background:#9fd6f2">
+      <circle cx="270" cy="38" r="22" fill="#fff2a8"/>
+      <path d="M0 120 Q60 92 120 112 T240 104 T320 110 V170 H0 Z" fill="#7fb37a"/>
+      <rect x="0" y="138" width="320" height="32" fill="#6aa84f"/><rect x="0" y="138" width="320" height="6" fill="#4f8f36"/>
+      <rect x="226" y="62" width="16" height="78" rx="4" fill="#7a5230"/>
+      <path d="M200 92 L234 30 L268 92 Z M206 70 L234 14 L262 70 Z" fill="#3f8f3a"/>
+      <path d="M226 118 L236 124 L226 130 Z" fill="#f0d29a"/>
+      <g fill="#9c6a3a"><rect x="40" y="126" width="36" height="12" rx="6"/><rect x="78" y="126" width="36" height="12" rx="6"/><rect x="59" y="114" width="36" height="12" rx="6"/></g>
+      <g fill="#e2b57a"><ellipse cx="74" cy="132" rx="4" ry="6"/><ellipse cx="112" cy="132" rx="4" ry="6"/><ellipse cx="93" cy="120" rx="4" ry="6"/></g>
+      <g transform="translate(176 140)">
+        <rect x="-11" y="-28" width="8" height="28" rx="4" fill="#5e6b78"/><rect x="3" y="-28" width="8" height="28" rx="4" fill="#7d8894"/>
+        <ellipse cx="0" cy="-54" rx="22" ry="27" fill="#8e9aa6"/><circle cx="4" cy="-90" r="19" fill="#8e9aa6"/>
+        <ellipse cx="-8" cy="-88" rx="12" ry="17" fill="#7d8894"/><ellipse cx="-8" cy="-88" rx="7" ry="12" fill="#c9a9b4"/>
+        <path d="M18 -86 Q34 -78 30 -60 Q29 -54 36 -56" fill="none" stroke="#8e9aa6" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="12" cy="-95" r="4" fill="#fff"/><circle cx="13" cy="-95" r="2.4" fill="#222"/>
+        <path d="M8 -62 L30 -78" stroke="#7d8894" stroke-width="7" stroke-linecap="round"/>
+        <path d="M28 -80 L44 -92" stroke="#8b5a2b" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M38 -100 L50 -88 L56 -100 L46 -110 Z" fill="#9aa3ad"/>
+      </g>
+    </svg>
+    <div>
+      <h2>Chopping Wood</h2>
+      <p>Pick one of 10 choppers, chop down trees and stack the logs so the loggers can take them away!</p>
+      <span class="play">Play ▶</span>
+    </div>
+  </a>
   <div class="soon">More games<br>coming soon!</div>
 </main>
 <footer>Made by Shiloh, with help from Dad and Claude.</footer>
+<script>
+  // Opened as a file on this computer (not on the website), a link to a folder shows a
+  // file list instead of the page, so go to that folder's index.html instead.
+  if (location.protocol === 'file:') document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]'), h = a && a.getAttribute('href');
+    if (h && h.endsWith('/') && !/^[a-z]+:/i.test(h)) { e.preventDefault(); location.href = h + 'index.html'; }
+  });
+</script>
 </body>
 </html>

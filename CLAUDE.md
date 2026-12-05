@@ -11,8 +11,10 @@ Hosted on GitHub Pages from `main` of LotsaPlots/shilohsgames; `CNAME` holds the
 ## Rules for every game
 - **Home button, always on screen.** Every game has a fixed Home button (top-left,
   `href="../../"`, above any overlay) that is visible during play, pause, menus and
-  end screens. Keep the game's own top-bar text out from under it. Copy the `#home`
-  markup and CSS from `games/leaf-blower-frenzy/index.html`.
+  end screens. While playing it sits on the game's top-left corner; when a menu shows it
+  moves to the screen's corner (`placeHome()`). Keep the game's own top-bar text out from
+  under it. Copy the `#home` markup, CSS, `placeHome()` and the `file:` link fix from
+  `games/chopping-wood/index.html`.
 - Works with keyboard, mouse and touch, and on phone screens held sideways.
 - Write for young kids: short words, kind "try again" messages.
 - Commits use the GitHub no-reply email, never a real email address.

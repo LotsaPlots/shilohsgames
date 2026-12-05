@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chopping Wood</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #1e3a24; }
+  body {
+    font-family: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+    color: #fff8e7; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  canvas#c { display: block; border-radius: 10px; }
+  /* Home and Pause sit on the game's own top corners (placed by resize()) */
+  #pause, #home { position: fixed; top: 8px; height: 42px; z-index: 5; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  #pause { right: 8px; width: 42px; padding: 0; font-size: 17px; border-radius: 50%; }
+  #home {
+    left: 8px; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 11px;
+    border-radius: 21px; text-decoration: none; font-weight: 700; font-size: 19px;
+    color: #a3421a; background: #fff4d9; border: 3px solid #b5651d;
+  }
+  #home:hover { background: #ffe3a6; }
+  #home:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  #home svg { width: 22px; height: 22px; }
+  #overlay {
+    position: fixed; inset: 0; display: grid; place-items: center; padding: 60px 14px 14px;
+    background: rgba(20, 34, 18, .62); overflow: auto; touch-action: auto;
+  }
+  [hidden] { display: none !important; }
+  .card {
+    width: min(760px, 100%); padding: clamp(14px, 3.5vh, 28px); text-align: center; margin: auto;
+    background: #fff4d9; color: #3b2415; border-radius: 22px; border: 5px solid #b5651d;
+  }
+  h1 { font-size: clamp(30px, 7vh, 56px); line-height: 1; color: #a3421a; }
+  h2 { font-size: clamp(24px, 5vh, 36px); color: #a3421a; }
+  p { margin-top: 10px; font-size: clamp(15px, 2.6vh, 19px); line-height: 1.4; }
+  .stars { font-size: clamp(34px, 8vh, 60px); letter-spacing: 6px; line-height: 1.2; color: #f0a500; }
+  .stars .off { color: #dcc9a0; }
+  button {
+    font: inherit; font-weight: 700; font-size: 20px; color: #fff; background: #2e7d4f;
+    border: 0; border-radius: 14px; padding: 12px 24px; cursor: pointer; box-shadow: 0 4px 0 #1b5232;
+  }
+  button:hover { background: #379660; }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 #1b5232; }
+  button:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  button:disabled { background: #cbbb95; box-shadow: none; cursor: not-allowed; color: #6f6040; }
+  .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 16px; }
+  .levels button { font-size: 15px; padding: 10px 4px; line-height: 1.25; }
+  .levels small { display: block; font-size: 16px; color: #ffd56b; min-height: 20px; }
+  .chars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
+  @media (max-width: 620px) { .chars { grid-template-columns: repeat(3, 1fr); } }
+  .chars button {
+    background: #fbe7bb; color: #3b2415; box-shadow: 0 3px 0 #d8bd85; padding: 6px 4px 8px;
+    font-size: 14px; border: 3px solid transparent; border-radius: 14px;
+  }
+  .chars button:hover { background: #ffe9b0; }
+  .chars button[aria-pressed="true"] { border-color: #2e7d4f; background: #e6f4d9; }
+  .chars canvas { display: block; width: 100%; height: auto; margin: 0 auto 2px; }
+  .chars b { display: block; font-size: 15px; }
+  .stat { display: flex; justify-content: space-between; font-size: 12px; padding: 0 6px; color: #6b4a2e; }
+  .stat i { font-style: normal; color: #b5651d; letter-spacing: 1px; }
+  .how { font-size: 15px; }
+  kbd { font: inherit; font-weight: 700; background: #f0dcae; border-radius: 6px; padding: 1px 7px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" aria-label="Chopping Wood game"></canvas></div>
+<button id="pause" aria-label="Pause" hidden>❚❚</button>
+<!-- Every game on Shiloh's Games has this Home button, always on screen. -->
+<a id="home" href="../../" aria-label="Back to Shiloh's Games home page" title="Home">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8h-3v9h-5v-6h-2v6H6v-9z" fill="#a3421a"/></svg>Home
+</a>
+<div id="overlay"><div class="card" id="card"></div></div>
+<script>
+  // Opened as a file on this computer (not on the website), a link to a folder shows a
+  // file list instead of the page, so go to that folder's index.html instead.
+  if (location.protocol === 'file:') document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]'), h = a && a.getAttribute('href');
+    if (h && h.endsWith('/') && !/^[a-z]+:/i.test(h)) { e.preventDefault(); location.href = h + 'index.html'; }
+  });
+</script>
+
+<script>
+(() => {
+'use strict';
+
+/* ===================================================================
+   SHILOH'S SETTINGS: change these numbers to change the game!
+   =================================================================== */
+const SETTINGS = {
+  walkSpeed: [0, 150, 200, 255],   // how fast speed 1, 2 and 3 walk
+  chopPower: [0, 1, 1.5, 2],       // how hard chop 1, 2 and 3 hit
+  truckSize: 8,                    // how many logs fit on the loggers' truck
+  powerupEvery: 12                 // seconds between power-ups
+};
+
+// trees: how many chops a tree takes (with chop 1), logs: logs per tree,
+// regrow: seconds before a new tree grows, wood: logs the loggers need
+const LEVELS = [
+  { name: 'Sunny Forest', tip: 'Chop a tree, then carry the logs to the wood pile!', wood: 8, time: 75, trees: 4, logs: 2, regrow: 6 },
+  { name: 'Old Oak Woods', tip: 'Big old oak trees take more chops.', wood: 14, time: 100, trees: 6, logs: 3, regrow: 7, oak: true },
+  { name: 'Busy Loggers', tip: 'The loggers need lots of wood today!', wood: 20, time: 110, trees: 5, logs: 3, regrow: 6 },
+  { name: 'Rainy Woods', tip: 'It\'s muddy! Everyone walks a little slower.', wood: 18, time: 110, trees: 5, logs: 3, regrow: 7, rain: true },
+  { name: 'Giant Forest', tip: 'Giant trees drop 4 logs each!', wood: 28, time: 160, trees: 8, logs: 4, regrow: 9, giant: true }
+];
+
+const POWERS = {
+  axe:   { label: 'GOLDEN AXE!',    color: '#e0a800', time: 8 },
+  shoes: { label: 'SPEEDY SHOES!',  color: '#2f7de1', time: 8 },
+  strong:{ label: 'SUPER STRONG!',  color: '#d64933', time: 10 },
+  clock: { label: '+15 SECONDS!',   color: '#1f9d55', time: 0 }
+};
+
+/* ---------- basics ---------- */
+const W = 960, H = 600, G = 470, PILE = 255, TREE_XS = [420, 545, 670, 795, 905];
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const overlay = document.getElementById('overlay'), card = document.getElementById('card');
+const pauseBtn = document.getElementById('pause'), homeBtn = document.getElementById('home');
+const TAU = Math.PI * 2;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
+
+let scale = 1, padL = 0, padR = 0;
+function resize() {
+  const s = Math.min(innerWidth / W, innerHeight / H), dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+  cv.width = Math.round(W * s * dpr); cv.height = Math.round(H * s * dpr);
+  scale = cv.width / W;
+  // put Home and Pause on the game's top corners, and keep the top-bar words out from under them
+  gameLeft = (innerWidth - W * s) / 2; gameTop = Math.max(0, (innerHeight - H * s) / 2);
+  pauseBtn.style.right = gameLeft + 8 + 'px'; pauseBtn.style.top = gameTop + 8 + 'px';
+  placeHome();
+  padL = (homeBtn.offsetWidth + 8) / s; padR = (42 + 8) / s;
+}
+// While playing, Home sits on the game's corner. When a menu is showing, it moves to the
+// screen's corner so it never covers the menu.
+let gameLeft = 0, gameTop = 0;
+function placeHome() {
+  const menuUp = !overlay.hidden;
+  homeBtn.style.left = (menuUp ? 8 : gameLeft + 8) + 'px'; homeBtn.style.top = (menuUp ? 8 : gameTop + 8) + 'px';
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- drawing helpers ---------- */
+function E(g, x, y, rx, ry, col, rot) { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, TAU); g.fill(); }
+function C(g, x, y, r, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+function R(g, x, y, w, h, r, col) { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+function P(g, pts, col) { g.fillStyle = col; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); g.fill(); }
+function Ln(g, x1, y1, x2, y2, w, col) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+function eye(g, x, y, r) { C(g, x, y, r + 1.6, '#fff'); C(g, x + r * .35, y, r, '#222'); C(g, x + r * .6, y - r * .4, r * .35, '#fff'); }
+
+/* ---------- the 10 characters ----------
+   Each is drawn standing on (0,0), facing right. spd / chop / carry go from 1 to 3. */
+const CHARS = [
+  { name: 'Robot', spd: 2, chop: 2, carry: 2, leg: '#3a3f4a', arm: '#3a3f4a', hip: 28, sx: 6, sy: -62, top: -118,
+    body(g) { R(g, -17, -72, 34, 46, 8, '#2aa5a0'); R(g, -9, -60, 18, 10, 3, '#e9f7f5'); C(g, -4, -55, 2.5, '#d4411e'); C(g, 4, -55, 2.5, '#1f9d55'); },
+    head(g) { Ln(g, 0, -100, 0, -111, 3, '#3a3f4a'); C(g, 0, -113, 5, '#ff4d3d'); R(g, -16, -102, 34, 30, 10, '#37c0ba'); R(g, -7, -97, 23, 19, 7, '#12302f'); E(g, 8, -88, 4, 5, '#9dfff5'); } },
+  { name: 'Monkey', spd: 3, chop: 1, carry: 2, leg: '#7a4d24', arm: '#7a4d24', hip: 26, sx: 6, sy: -60, top: -102,
+    tail(g) { g.strokeStyle = '#7a4d24'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-12, -38); g.bezierCurveTo(-42, -36, -46, -70, -30, -74); g.arc(-26, -70, 5, Math.PI * 1.2, Math.PI * 3); g.stroke(); },
+    body(g) { E(g, 0, -48, 16, 21, '#8b5a2b'); E(g, 5, -46, 9, 14, '#d9b48a'); },
+    head(g) { C(g, -12, -86, 7, '#8b5a2b'); C(g, -12, -86, 4, '#e3c097'); C(g, 0, -84, 17, '#8b5a2b'); E(g, 8, -81, 11, 11, '#e3c097'); eye(g, 8, -87, 2.4);
+      C(g, 16, -80, 1.3, '#5a3a1a'); g.strokeStyle = '#5a3a1a'; g.lineWidth = 1.6; g.beginPath(); g.arc(11, -78, 4, .3, 1.6); g.stroke(); } },
+  { name: 'Crocodile', spd: 1, chop: 3, carry: 2, leg: '#3f8a22', arm: '#3f8a22', hip: 26, sx: 6, sy: -62, top: -112,
+    tail(g) { P(g, [-10, -44, -10, -24, -58, -6], '#4c9a2a'); for (let i = 0; i < 4; i++) P(g, [-18 - i * 10, -40 + i * 7, -14 - i * 10, -46 + i * 7, -10 - i * 10, -39 + i * 7], '#3f8a22'); },
+    body(g) { E(g, 0, -50, 18, 24, '#4c9a2a'); E(g, 6, -48, 9, 17, '#cfe08a'); },
+    head(g) { C(g, 0, -88, 14, '#4c9a2a'); R(g, 0, -96, 46, 12, 5, '#4c9a2a'); R(g, 2, -85, 40, 7, 3, '#3f8a22');
+      for (let i = 0; i < 6; i++) P(g, [8 + i * 6, -84, 11 + i * 6, -79, 14 + i * 6, -84], '#fff');
+      C(g, 4, -100, 7, '#4c9a2a'); eye(g, 5, -101, 2.4); C(g, 43, -93, 1.5, '#1d3d10'); } },
+  { name: 'Elephant', spd: 1, chop: 2, carry: 3, leg: '#7d8894', arm: '#7d8894', hip: 28, legW: 13, sx: 6, sy: -64, top: -112,
+    tail(g) { Ln(g, -18, -50, -26, -36, 3, '#7d8894'); },
+    body(g) { E(g, 0, -54, 22, 27, '#8e9aa6'); },
+    head(g) { C(g, 4, -90, 19, '#8e9aa6'); E(g, -8, -88, 12, 17, '#7d8894'); E(g, -8, -88, 7, 12, '#c9a9b4');
+      g.strokeStyle = '#8e9aa6'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(18, -86); g.quadraticCurveTo(34, -78, 30, -60); g.quadraticCurveTo(29, -54, 36, -56); g.stroke();
+      Ln(g, 15, -79, 24, -74, 3, '#fffaf0'); eye(g, 12, -95, 2.4); } },
+  { name: 'Alligator', spd: 2, chop: 3, carry: 1, leg: '#33491f', arm: '#33491f', hip: 26, sx: 6, sy: -62, top: -110,
+    tail(g) { P(g, [-10, -46, -10, -24, -56, -8], '#3f5a2a'); },
+    body(g) { E(g, 0, -50, 18, 24, '#3f5a2a'); E(g, 6, -48, 9, 17, '#b9c27a'); for (let i = 0; i < 4; i++) C(g, -15, -64 + i * 9, 3.5, '#33491f'); },
+    head(g) { C(g, 0, -88, 15, '#3f5a2a'); E(g, 22, -89, 24, 10, '#3f5a2a'); E(g, 21, -82, 21, 5, '#33491f');
+      for (let i = 0; i < 4; i++) P(g, [10 + i * 8, -83, 13 + i * 8, -78, 16 + i * 8, -83], '#fff');
+      C(g, 4, -100, 7, '#3f5a2a'); eye(g, 5, -101, 2.4); C(g, 42, -92, 1.6, '#1b2a0e'); } },
+  { name: 'Chimpanzee', spd: 2, chop: 1, carry: 3, leg: '#2f2118', arm: '#2f2118', hip: 28, sx: 7, sy: -66, top: -112,
+    body(g) { E(g, 0, -54, 20, 26, '#3d2b1f'); E(g, 6, -52, 10, 15, '#5a4232'); },
+    head(g) { C(g, -14, -92, 8, '#d8a98a'); C(g, 0, -92, 18, '#3d2b1f'); E(g, 8, -89, 12, 13, '#d8a98a'); E(g, 14, -82, 9, 7, '#d8a98a');
+      Ln(g, 3, -99, 15, -99, 3, '#3d2b1f'); eye(g, 9, -94, 2.4); C(g, 19, -84, 1.3, '#5a3a2a'); Ln(g, 10, -79, 18, -79, 1.6, '#5a3a2a'); } },
+  { name: 'Red Robot', spd: 3, chop: 2, carry: 1, leg: '#555b66', arm: '#555b66', hip: 34, sx: 6, sy: -72, top: -130,
+    body(g) { R(g, -19, -82, 38, 50, 6, '#d64933'); R(g, -13, -74, 26, 8, 3, '#f0a500'); C(g, -12, -42, 2.5, '#7a1f12'); C(g, 12, -42, 2.5, '#7a1f12'); },
+    head(g) { R(g, -5, -92, 10, 12, 0, '#555b66'); E(g, 0, -106, 20, 16, '#c9ced6'); C(g, 8, -106, 8, '#fff'); C(g, 10, -106, 4, '#d64933');
+      Ln(g, -8, -120, -12, -128, 3, '#555b66'); Ln(g, 8, -120, 12, -128, 3, '#555b66'); } },
+  { name: 'Tortoise', spd: 1, chop: 3, carry: 2, leg: '#86a24e', arm: '#86a24e', hip: 22, legW: 11, sx: 8, sy: -54, top: -98,
+    body(g) { E(g, 2, -44, 16, 20, '#9cb85f'); E(g, -7, -52, 21, 26, '#8a5a2c');
+      g.strokeStyle = '#b07a3c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-14, -70); g.lineTo(-4, -60); g.lineTo(-18, -48); g.moveTo(-4, -60); g.lineTo(6, -48); g.lineTo(-6, -34); g.moveTo(-18, -48); g.lineTo(-6, -34); g.stroke(); },
+    head(g) { R(g, 2, -84, 11, 18, 5, '#9cb85f'); E(g, 14, -86, 13, 10, '#9cb85f'); eye(g, 18, -89, 2.3);
+      g.strokeStyle = '#4f6a24'; g.lineWidth = 1.6; g.beginPath(); g.arc(19, -84, 5, .2, 1.3); g.stroke(); } },
+  { name: 'Goat', spd: 3, chop: 2, carry: 1, leg: '#e0d6c2', arm: '#e0d6c2', hip: 28, sx: 6, sy: -62, top: -110, hoof: '#6b5a48',
+    tail(g) { E(g, -18, -60, 5, 3, '#f1ebdd', -.6); },
+    body(g) { E(g, 0, -50, 19, 22, '#f1ebdd'); },
+    head(g) { g.strokeStyle = '#8b7d6b'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(2, -98); g.quadraticCurveTo(-12, -112, -18, -96); g.stroke();
+      E(g, 6, -88, 12, 14, '#f1ebdd'); E(g, 15, -82, 11, 8, '#f1ebdd'); E(g, -6, -92, 9, 4, '#e0d6c2', -.3);
+      P(g, [12, -76, 20, -76, 15, -64], '#d8cfbd'); C(g, 11, -91, 3.4, '#fff'); R(g, 9.5, -92, 4, 2, 1, '#222'); C(g, 24, -84, 1.3, '#8b7d6b'); } },
+  { name: 'Hedgehog', spd: 3, chop: 1, carry: 2, leg: '#b98e62', arm: '#b98e62', hip: 22, sx: 7, sy: -50, top: -96,
+    body(g) { for (let i = 0; i < 13; i++) { const a = Math.PI * .45 + i * .16, cx = -4, cy = -52;
+        P(g, [cx + Math.cos(a) * 18 - Math.sin(a) * 6, cy - Math.sin(a) * 18 - Math.cos(a) * 6, cx + Math.cos(a) * 34, cy - Math.sin(a) * 34, cx + Math.cos(a) * 18 + Math.sin(a) * 6, cy - Math.sin(a) * 18 + Math.cos(a) * 6], i % 2 ? '#5a3d24' : '#6b4a2e'); }
+      E(g, -4, -50, 22, 24, '#6b4a2e'); E(g, 4, -42, 13, 17, '#d9b48a'); },
+    head(g) { E(g, 10, -74, 13, 12, '#d9b48a'); P(g, [18, -80, 33, -72, 18, -66], '#d9b48a'); C(g, 33, -72, 3, '#222'); eye(g, 14, -78, 2.3); C(g, 4, -84, 4, '#c49a6c');
+      for (let i = 0; i < 4; i++) P(g, [-4 + i * 4, -84 + i, 0 + i * 4, -96 + i * 2, 4 + i * 4, -84 + i], '#6b4a2e'); } }
+];
+
+// pose: walk = walking phase, arm = arm angle (0 down, PI/2 forward, PI up), carry = logs held, axe = golden?
+function drawChar(g, c, pose) {
+  const bob = pose.moving ? Math.abs(Math.sin(pose.walk)) * -3 : 0, sw = pose.moving ? Math.sin(pose.walk) * 7 : 0, lw = c.legW || 8;
+  g.save(); g.translate(0, bob);
+  // legs
+  R(g, -6 - lw / 2 - sw, -c.hip, lw, c.hip, lw / 2, shade(c.leg));
+  if (c.hoof) R(g, -6 - lw / 2 - sw, -6, lw, 6, 2, c.hoof);
+  if (c.tail) c.tail(g);
+  // back arm
+  Ln(g, c.sx - 8, c.sy, c.sx - 12 - sw * .6, c.sy + 18, 6, shade(c.arm));
+  c.body(g);
+  R(g, 6 - lw / 2 + sw, -c.hip, lw, c.hip, lw / 2, c.leg);
+  if (c.hoof) R(g, 6 - lw / 2 + sw, -6, lw, 6, 2, c.hoof);
+  c.head(g);
+  // carried logs sit on top of the head
+  for (let i = 0; i < pose.carry; i++) drawLog(g, 2, c.top - 2 - i * 11, i % 2 ? .06 : -.06);
+  // front arm (and axe)
+  const a = pose.carry ? 2.75 : pose.arm, len = 20;
+  const hx = c.sx + Math.sin(a) * len, hy = c.sy + Math.cos(a) * len;
+  Ln(g, c.sx, c.sy, hx, hy, 7, c.arm);
+  if (!pose.carry && pose.showAxe !== false) drawAxe(g, hx, hy, a, pose.gold);
+  C(g, hx, hy, 4.5, c.arm);
+  g.restore();
+}
+function shade(col) {
+  const n = parseInt(col.slice(1), 16), f = .78;
+  return `rgb(${(n >> 16) * f | 0},${((n >> 8) & 255) * f | 0},${(n & 255) * f | 0})`;
+}
+function drawAxe(g, x, y, a, gold) {
+  const dx = Math.sin(a), dy = Math.cos(a), ex = x + dx * 30, ey = y + dy * 30, nx = Math.cos(a), ny = -Math.sin(a);
+  Ln(g, x - dx * 6, y - dy * 6, ex, ey, 4.5, '#8b5a2b');
+  P(g, [ex - dx * 9, ey - dy * 9, ex + dx * 3, ey + dy * 3, ex + dx * 6 + nx * 15, ey + dy * 6 + ny * 15, ex - dx * 12 + nx * 15, ey - dy * 12 + ny * 15], gold ? '#f2c230' : '#9aa3ad');
+  Ln(g, ex + dx * 6 + nx * 15, ey + dy * 6 + ny * 15, ex - dx * 12 + nx * 15, ey - dy * 12 + ny * 15, 2.5, gold ? '#fff2a8' : '#e4e9ee');
+}
+function drawLog(g, x, y, rot) {
+  g.save(); g.translate(x, y); g.rotate(rot || 0);
+  R(g, -18, -6, 36, 12, 6, '#9c6a3a'); Ln(g, -12, -2, 6, -2, 1.5, '#7a4f28');
+  E(g, 16, 0, 4, 6, '#e2b57a'); E(g, 16, 0, 1.6, 2.6, '#b5814a');
+  g.restore();
+}
+
+/* ---------- saving ---------- */
+let save = { stars: [], char: 0 };
+try { const s = JSON.parse(localStorage.getItem('choppingWood')); if (s && Array.isArray(s.stars)) save = s; } catch (e) {}
+function store() { try { localStorage.setItem('choppingWood', JSON.stringify(save)); } catch (e) {} }
+
+/* ---------- game state ---------- */
+let mode = 'menu', levelIndex = 0, L, ch, P1, trees, logs, pile, truck, loggers, delivered, timeLeft;
+let pickups, powerTimer, active, parts, floats, clock = 0, tipTime, winWait, bg, lastPick = '';
+
+function startLevel(i) {
+  levelIndex = i; L = LEVELS[i]; ch = CHARS[save.char] || CHARS[0];
+  const xs = L.trees >= 5 ? TREE_XS : TREE_XS.slice(0, 4);
+  // levels with more trees than spots get some extra-big trees (more chops, one more log)
+  trees = xs.map((x, k) => newTree(x, k < L.trees - xs.length));
+  logs = []; pile = 0; delivered = 0; timeLeft = L.time;
+  P1 = { x: 330, face: 1, walk: 0, moving: false, carry: 0, anim: null, cool: 0, hint: '' };
+  truck = { phase: 'away', x: -280, load: 0, wait: 2 };
+  loggers = [];
+  pickups = []; powerTimer = 6; active = {}; parts = []; floats = []; tipTime = 4.5; winWait = -1;
+  paintBackground(); clearInput();
+  mode = 'play'; overlay.hidden = true; pauseBtn.hidden = false; placeHome();
+  if (document.activeElement) document.activeElement.blur();
+}
+function newTree(x, big) {
+  const hp = Math.round((L.oak ? 6 : L.giant ? 8 : 4) * (big ? 1.5 : 1));
+  return { x, big, hp, max: hp, state: 'up', ang: 0, dir: 1, shake: 0, regrow: 0, grow: 1, col: pick(['#3f8f3a', '#4c9a2a', '#2f7a3a', '#5aa83c']) };
+}
+
+/* ---------- input ---------- */
+const keys = { l: false, r: false, act: false };
+let actQueued = false, usingTouch = matchMedia('(pointer: coarse)').matches;
+const touches = new Map();
+function clearInput() { keys.l = keys.r = keys.act = false; actQueued = false; touches.clear(); }
+const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'act', ArrowDown: 'act', KeyS: 'act' };
+addEventListener('keydown', e => {
+  if (mode !== 'play') { if (e.repeat && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault(); }
+  if (e.code === 'KeyP' || e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); return; }
+  if (mode === 'play' && KEYMAP[e.code]) {
+    e.preventDefault(); keys[KEYMAP[e.code]] = true;
+    if (KEYMAP[e.code] === 'act' && !e.repeat) actQueued = true;
+  }
+});
+addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
+function toGame(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function touchRole(p) {
+  if (Math.hypot(p.x - 80, p.y - 530) < 62) return 'l';
+  if (Math.hypot(p.x - 200, p.y - 530) < 62) return 'r';
+  return 'act';
+}
+function refreshTouch() {
+  keys.l = keys.r = keys.act = false;
+  for (const r of touches.values()) keys[r] = true;
+}
+addEventListener('pointerdown', e => {
+  if (mode !== 'play' || e.target.closest('button, a')) return;
+  if (e.pointerType === 'mouse') { if (e.button === 0) { keys.act = true; actQueued = true; } return; }
+  usingTouch = true;
+  const role = touchRole(toGame(e)); touches.set(e.pointerId, role); refreshTouch();
+  if (role === 'act') actQueued = true;
+});
+addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return;
+  const role = touchRole(toGame(e)), old = touches.get(e.pointerId);
+  if (old !== 'act' && role !== 'act') { touches.set(e.pointerId, role); refreshTouch(); }
+});
+function up(e) {
+  if (e.pointerType === 'mouse') { keys.act = false; return; }
+  touches.delete(e.pointerId); refreshTouch();
+}
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+addEventListener('blur', () => { if (mode === 'play') pause(); });
+addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- what the action button does right now ---------- */
+function capacity() { return ch.carry + (active.strong ? 2 : 0); }
+function nearTree() {
+  let best = null;
+  for (const t of trees) if (t.state === 'up' && Math.abs(t.x - P1.x) < 78 && (!best || Math.abs(t.x - P1.x) < Math.abs(best.x - P1.x))) best = t;
+  return best;
+}
+function nearLog() {
+  let best = null;
+  for (const l of logs) if (Math.abs(l.x - P1.x) < 52 && (!best || Math.abs(l.x - P1.x) < Math.abs(best.x - P1.x))) best = l;
+  return best;
+}
+function context() {
+  if (P1.carry > 0 && Math.abs(P1.x - PILE) < 75) return 'drop';
+  if (P1.carry < capacity() && nearLog()) return 'pick';
+  if (P1.carry === 0 && nearTree()) return 'chop';
+  if (P1.carry > 0 && nearTree()) return 'full';
+  return '';
+}
+function doAction() {
+  const what = context();
+  if (what === 'drop') {
+    pile += P1.carry; floats.push({ x: PILE, y: G - 110, t: 1.1, txt: `+${P1.carry}`, col: '#ffe9a8' }); P1.carry = 0; P1.cool = .25;
+  } else if (what === 'pick') {
+    const l = nearLog(); logs.splice(logs.indexOf(l), 1); P1.carry++; P1.cool = .16;
+  } else if (what === 'chop') {
+    const t = nearTree(); P1.face = Math.sign(t.x - P1.x) || P1.face;
+    P1.anim = { t: 0 }; P1.cool = .3;
+    t.hp -= SETTINGS.chopPower[ch.chop] * (active.axe ? 3 : 1); t.shake = .25;
+    for (let k = 0; k < 6; k++) parts.push({ x: t.x - P1.face * 12, y: G - 40 + rnd(-6, 6), vx: -P1.face * rnd(40, 160), vy: rnd(-220, -80), t: .7, life: .7, col: pick(['#e2b57a', '#c99a5e', '#f3d39b']), r: rnd(2, 4), grav: true });
+    if (t.hp <= 0) { t.state = 'falling'; t.dir = Math.sign(t.x - P1.x) || 1; t.ang = 0; floats.push({ x: t.x, y: G - 230, t: 1.2, txt: 'TIMBER!', col: '#ffe9a8' }); }
+  } else {
+    if (what === 'full') floats.push({ x: P1.x, y: G - 150, t: 1, txt: 'Hands full!', col: '#ffffff' });
+    P1.anim = { t: 0 }; P1.cool = .3;
+  }
+}
+
+/* ---------- update ---------- */
+function step(dt) {
+  clock += dt; tipTime -= dt;
+  if (winWait < 0) timeLeft -= dt;
+  for (const k in active) { active[k] -= dt; if (active[k] <= 0) delete active[k]; }
+
+  // player
+  const dir = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+  let spd = SETTINGS.walkSpeed[ch.spd] * (active.shoes ? 1.6 : 1) * (L.rain ? .85 : 1);
+  if (P1.carry > 2) spd *= .9;
+  P1.moving = dir !== 0 && !(P1.anim && P1.anim.t < .25);
+  if (P1.moving) { P1.x = clamp(P1.x + dir * spd * dt, 30, 935); P1.face = dir; P1.walk += dt * spd / 14; }
+  P1.cool -= dt;
+  if (P1.anim) { P1.anim.t += dt; if (P1.anim.t > .32) P1.anim = null; }
+  if ((keys.act || actQueued) && P1.cool <= 0) { actQueued = false; doAction(); }
+  P1.hint = context();
+
+  // trees
+  for (const t of trees) {
+    t.shake = Math.max(0, t.shake - dt);
+    if (t.state === 'falling') {
+      t.ang += dt * (0.6 + t.ang * 4);
+      if (t.ang >= Math.PI / 2) {
+        t.state = 'stump'; t.regrow = L.regrow;
+        for (let k = 0; k < L.logs + (t.big ? 1 : 0); k++) logs.push({ x: clamp(t.x + t.dir * (50 + k * 42), 330, 940), y: -40 - k * 10, vy: 0 });
+        for (let k = 0; k < 14; k++) parts.push({ x: t.x + t.dir * rnd(40, 200), y: G - rnd(0, 20), vx: rnd(-80, 80), vy: rnd(-200, -60), t: .8, life: .8, col: pick([t.col, '#6aa84f', '#3f7a2a']), r: rnd(3, 6), grav: true });
+      }
+    } else if (t.state === 'stump') {
+      t.regrow -= dt;
+      if (t.regrow <= 0) { t.state = 'growing'; t.grow = 0; }
+    } else if (t.state === 'growing') {
+      t.grow += dt / 2.5;
+      if (t.grow >= 1) Object.assign(t, newTree(t.x, t.big));
+    }
+  }
+  // logs bounce down onto the ground
+  for (const l of logs) if (l.y < 0 || l.vy) { l.vy += 900 * dt; l.y += l.vy * dt; if (l.y >= 0) { l.y = 0; l.vy = Math.abs(l.vy) > 120 ? -l.vy * .3 : 0; } }
+
+  updateTruck(dt);
+
+  // power-ups
+  powerTimer -= dt;
+  if (powerTimer <= 0) {
+    powerTimer = SETTINGS.powerupEvery;
+    const kind = pick(Object.keys(POWERS).filter(k => k !== lastPick)); lastPick = kind;
+    pickups.push({ x: rnd(340, 920), kind, t: 14 });
+  }
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const p = pickups[i]; p.t -= dt;
+    if (Math.abs(p.x - P1.x) < 34) {
+      const PW = POWERS[p.kind];
+      if (p.kind === 'clock') timeLeft += 15; else active[p.kind] = PW.time;
+      floats.push({ x: p.x, y: G - 140, t: 1.5, txt: PW.label, col: '#ffe9a8' });
+      for (let k = 0; k < 16; k++) parts.push({ x: p.x, y: G - 60, vx: rnd(-200, 200), vy: rnd(-200, 200), t: .6, life: .6, col: PW.color, r: rnd(3, 6) });
+      pickups.splice(i, 1);
+    } else if (p.t <= 0) pickups.splice(i, 1);
+  }
+
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.t -= dt; if (p.grav) p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.t <= 0) parts.splice(i, 1);
+  }
+  for (let i = floats.length - 1; i >= 0; i--) { floats[i].t -= dt; floats[i].y -= 30 * dt; if (floats[i].t <= 0) floats.splice(i, 1); }
+
+  if (winWait >= 0) { winWait -= dt; if (winWait < 0) finish(true); }
+  else if (delivered >= L.wood) { winWait = 1.6; floats.push({ x: W / 2, y: 200, t: 1.6, txt: 'ALL THE WOOD IS ON THE TRUCK!', col: '#ffe9a8' }); }
+  else if (timeLeft <= 0) { timeLeft = 0; finish(false); }
+}
+
+/* ---------- the loggers and their truck ---------- */
+const TRUCK_STOP = 0;
+function updateTruck(dt) {
+  const T = truck, need = L.wood - delivered;
+  if (T.phase === 'away') {
+    T.wait -= dt;
+    if (T.wait <= 0 && pile > 0 && pile >= Math.min(4, need)) { T.phase = 'in'; T.x = -280; }
+  } else if (T.phase === 'in') {
+    T.x = Math.min(TRUCK_STOP, T.x + 260 * dt);
+    if (T.x >= TRUCK_STOP) {
+      T.phase = 'load'; floats.push({ x: 110, y: G - 130, t: 1.2, txt: 'HONK HONK!', col: '#ffffff' });
+      loggers = [{ x: 150, home: 120, log: false, walk: 0, col: '#f07a1a' }, { x: 170, home: 150, log: false, walk: 1.5, col: '#f0c419' }];
+    }
+  } else if (T.phase === 'load') {
+    let busy = false;
+    for (const g of loggers) {
+      let target;
+      if (g.log) target = g.home;
+      else if (pile > 0 && T.load + loggers.filter(o => o.log).length < SETTINGS.truckSize && delivered + loggers.filter(o => o.log).length < L.wood) target = PILE - 26;
+      else target = g.home;
+      const d = target - g.x;
+      if (Math.abs(d) > 3) { g.x += Math.sign(d) * Math.min(Math.abs(d), 140 * dt); g.walk += dt * 10; g.face = Math.sign(d); busy = true; }
+      else if (target !== g.home && !g.log && pile > 0) { pile--; g.log = true; busy = true; }
+      else if (target === g.home && g.log) { g.log = false; T.load++; delivered++; }
+      if (g.log) busy = true;
+    }
+    if (!busy && T.load > 0 && (pile === 0 || T.load >= SETTINGS.truckSize || delivered >= L.wood)) {
+      T.phase = 'out'; loggers = []; floats.push({ x: 110, y: G - 130, t: 1.2, txt: 'BEEP BEEP!', col: '#ffffff' });
+    }
+  } else if (T.phase === 'out') {
+    T.x -= 260 * dt;
+    if (T.x < -300) { T.phase = 'away'; T.load = 0; T.wait = 2.5; }
+  }
+}
+
+/* ---------- painting ---------- */
+function layer() { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; }
+function paintBackground() {
+  let g; [bg, g] = layer();
+  const sky = g.createLinearGradient(0, 0, 0, G);
+  if (L.rain) { sky.addColorStop(0, '#7d8ea0'); sky.addColorStop(1, '#b9c4cc'); }
+  else if (L.giant) { sky.addColorStop(0, '#f4b860'); sky.addColorStop(1, '#fde3b0'); }
+  else { sky.addColorStop(0, '#7cc4f0'); sky.addColorStop(1, '#d4effa'); }
+  g.fillStyle = sky; g.fillRect(0, 0, W, G);
+  if (!L.rain) { C(g, 820, 110, 44, L.giant ? '#ffdf80' : '#fff2a8'); }
+  for (const [y, col] of [[330, L.rain ? '#62806a' : '#7fb37a'], [380, L.rain ? '#4f6e57' : '#5d9a5a']]) {
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, G);
+    for (let x = 0; x <= W; x += 40) g.lineTo(x, y + Math.sin(x / 90 + y) * 26);
+    g.lineTo(W, G); g.fill();
+  }
+  for (let i = 0; i < 16; i++) { const x = i * 64 + rnd(-10, 10), h = rnd(60, 110); R(g, x - 4, G - h + 20, 8, h, 3, 'rgba(70,50,30,.35)'); C(g, x, G - h + 10, rnd(22, 30), 'rgba(40,90,50,.45)'); }
+  g.fillStyle = '#6aa84f'; g.fillRect(0, G, W, H - G);
+  g.fillStyle = '#8c6a44'; g.fillRect(0, G + 8, 230, H - G);
+  g.fillStyle = '#5d9a3f'; for (let i = 0; i < 160; i++) { const x = rnd(230, W), y = rnd(G + 4, H); g.fillRect(x, y, 2, -rnd(4, 8)); }
+  g.fillStyle = '#4f8f36'; g.fillRect(0, G, W, 8);
+  // wood pile sign
+  R(g, PILE + 44, G - 70, 6, 70, 2, '#7a4f28'); R(g, PILE + 14, G - 92, 66, 30, 6, '#c98a4b');
+  g.fillStyle = '#4a2a10'; g.font = '700 13px Trebuchet MS, sans-serif'; g.textAlign = 'center'; g.fillText('WOOD', PILE + 47, G - 80); g.fillText('PILE', PILE + 47, G - 67);
+}
+function drawTree(t) {
+  const big = t.big ? 1.25 : 1, h = (L.giant ? 230 : L.oak ? 190 : 200) * big, w = (L.oak ? 34 : 26) * big;
+  if (t.state === 'stump' || t.state === 'growing') {
+    R(ctx, t.x - w / 2, G - 18, w, 18, 4, '#7a4f28'); E(ctx, t.x, G - 18, w / 2, 5, '#e2b57a');
+    if (t.state === 'stump') return;
+  }
+  ctx.save(); ctx.translate(t.x + (t.shake ? Math.sin(clock * 80) * 3 : 0), G);
+  if (t.state === 'falling') ctx.rotate(t.dir * t.ang);
+  const s = t.state === 'growing' ? t.grow : 1; ctx.scale(s, s);
+  R(ctx, -w / 2, -h, w, h, 6, L.oak ? '#6b4a2e' : '#7a5230');
+  ctx.strokeStyle = 'rgba(40,20,5,.35)'; ctx.lineWidth = 2;
+  for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-w / 2 + i * w / 4, -h * .1); ctx.lineTo(-w / 2 + i * w / 4 + 2, -h * .7); ctx.stroke(); }
+  if (t.state === 'up' && t.hp < t.max) {   // the cut gets deeper with every chop
+    const d = (1 - t.hp / t.max) * w * .8, side = Math.sign(P1.x - t.x) || -1;
+    P(ctx, [side * w / 2, -46, side * (w / 2 - d), -38, side * w / 2, -30], '#f0d29a');
+  }
+  const r = (L.giant ? 70 : L.oak ? 66 : 54) * big;
+  if (L.oak || L.giant) {
+    for (const [cx, cy, k] of [[-r * .6, -h, .75], [r * .6, -h, .75], [0, -h - r * .45, .9], [0, -h + r * .1, .8]]) C(ctx, cx, cy, r * k, t.col);
+    C(ctx, -r * .25, -h - r * .5, r * .4, 'rgba(255,255,200,.15)');
+  } else {   // pine-ish tree
+    for (let i = 0; i < 3; i++) P(ctx, [-r + i * 10, -h * .45 - i * 50, 0, -h * .45 - i * 50 - 90, r - i * 10, -h * .45 - i * 50], t.col);
+  }
+  ctx.restore();
+  if (t.state === 'up' && t.hp < t.max) {   // chop meter
+    R(ctx, t.x - 26, G - 70, 52, 10, 5, 'rgba(30,18,8,.8)'); R(ctx, t.x - 24, G - 68, 48 * (t.hp / t.max), 6, 3, '#f0a500');
+  }
+}
+function drawPile() {
+  const rows = [5, 4, 3, 2, 1]; let n = 0;
+  for (let r = 0; r < rows.length && n < pile; r++) for (let k = 0; k < rows[r] && n < pile; k++, n++)
+    drawLog(ctx, PILE - 34 - (rows[r] - 1) * 9 + k * 18 - 10, G - 7 - r * 11, 0);
+  if (pile > 15) text(`+${pile - 15}`, PILE - 40, G - 74, 18, '#ffe9a8', 'center');
+}
+function drawTruck() {
+  const T = truck; if (T.phase === 'away') return;
+  ctx.save(); ctx.translate(T.x, G);
+  R(ctx, 10, -46, 150, 20, 4, '#3d6fb6'); for (let k = 0; k < 4; k++) R(ctx, 16 + k * 44, -70, 5, 26, 2, '#2b5089');
+  for (let i = 0; i < T.load; i++) drawLog(ctx, 40 + (i % 4) * 30, -52 - Math.floor(i / 4) * 11, 0);
+  R(ctx, 160, -74, 56, 48, 8, '#e4572e'); R(ctx, 176, -68, 30, 20, 4, '#cfe8f5'); R(ctx, 210, -40, 12, 10, 3, '#fff2a8');
+  for (const wx of [40, 130, 190]) { C(ctx, wx, -14, 15, '#2b2b2b'); C(ctx, wx, -14, 6, '#9aa3ad'); }
+  ctx.restore();
+}
+function drawLogger(g) {
+  ctx.save(); ctx.translate(g.x, G); ctx.scale(g.face || 1, 1);
+  const sw = Math.sin(g.walk) * 5;
+  R(ctx, -6 + sw, -24, 6, 24, 3, '#2f4f8f'); R(ctx, 1 - sw, -24, 6, 24, 3, '#3a5fa8');
+  R(ctx, -9, -52, 18, 30, 7, g.col); R(ctx, -9, -40, 18, 4, 0, '#fff7c2');
+  C(ctx, 0, -62, 10, '#e0ac69'); C(ctx, 4, -63, 1.8, '#222');
+  P(ctx, [-12, -66, 12, -66, 8, -76, -8, -76], '#ffd23f'); R(ctx, -13, -68, 26, 4, 2, '#f0b800');
+  if (g.log) drawLog(ctx, 2, -80, 0);
+  ctx.restore();
+}
+function drawPickup(p) {
+  if (p.t < 3 && Math.sin(p.t * 16) < -.3) return;
+  const PW = POWERS[p.kind], y = G - 60 + Math.sin(clock * 4 + p.x) * 5;
+  E(ctx, p.x, G - 2, 16, 5, 'rgba(0,0,0,.2)');
+  C(ctx, p.x, y, 23, '#fff'); C(ctx, p.x, y, 19, PW.color);
+  ctx.save(); ctx.translate(p.x, y); ctx.strokeStyle = ctx.fillStyle = '#fff'; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (p.kind === 'axe') { Ln(ctx, -8, 9, 6, -7, 4, '#fff'); P(ctx, [2, -11, 10, -3, 13, -12, 7, -15], '#fff'); }
+  else if (p.kind === 'shoes') { ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(-2, -2); ctx.lineTo(0, 5); ctx.lineTo(11, 6); ctx.lineTo(11, 10); ctx.lineTo(-10, 10); ctx.closePath(); ctx.fill(); Ln(ctx, -12, -8, -4, -8, 2.5, '#fff'); Ln(ctx, -14, -2, -10, -2, 2.5, '#fff'); }
+  else if (p.kind === 'strong') { C(ctx, -6, 0, 6, '#fff'); C(ctx, 6, 0, 6, '#fff'); R(ctx, -8, -3, 16, 6, 3, '#fff'); Ln(ctx, -12, -6, -12, 6, 4, '#fff'); Ln(ctx, 12, -6, 12, 6, 4, '#fff'); }
+  else { ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.moveTo(0, -7); ctx.lineTo(0, 0); ctx.lineTo(5, 3); ctx.stroke(); }
+  ctx.restore();
+}
+function text(s, x, y, size, col, align) {
+  ctx.font = `700 ${size}px ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = size * .28; ctx.strokeStyle = 'rgba(30,18,8,.85)'; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+const HINTS = { chop: 'CHOP!', pick: 'PICK UP', drop: 'PUT DOWN', full: 'Take the wood to the pile' };
+function draw() {
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.drawImage(bg, 0, 0);
+  drawPile();
+  drawTruck();
+  for (const g of loggers) drawLogger(g);
+  for (const t of trees) drawTree(t);
+  for (const l of logs) drawLog(ctx, l.x, G - 6 + l.y, 0);
+  for (const p of pickups) drawPickup(p);
+  // the player
+  const a = P1.anim ? (P1.anim.t < .1 ? lerp(.6, 2.8, P1.anim.t / .1) : P1.anim.t < .17 ? lerp(2.8, 1.35, (P1.anim.t - .1) / .07) : lerp(1.35, .6, (P1.anim.t - .17) / .15)) : .6;
+  E(ctx, P1.x, G, 24, 6, 'rgba(0,0,0,.2)');
+  ctx.save(); ctx.translate(P1.x, G); ctx.scale(P1.face, 1);
+  drawChar(ctx, ch, { walk: P1.walk, moving: P1.moving, arm: a, carry: P1.carry, gold: !!active.axe });
+  ctx.restore();
+  if (P1.carry > 0 && Math.abs(P1.x - PILE) > 75) {   // arrow to the wood pile
+    const y = G - 130 + Math.sin(clock * 6) * 6;
+    P(ctx, [PILE - 14, y - 18, PILE + 14, y - 18, PILE + 14, y - 4, PILE + 24, y - 4, PILE, y + 16, PILE - 24, y - 4, PILE - 14, y - 4], '#ffd23f');
+  }
+  for (const p of parts) { ctx.globalAlpha = Math.max(0, p.t / p.life); C(ctx, p.x, p.y, p.r, p.col); }
+  ctx.globalAlpha = 1;
+  if (L.rain) {
+    ctx.strokeStyle = 'rgba(220,235,255,.55)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 70; i++) { const x = (i * 137 + clock * 120) % W, y = (i * 211 + clock * 700) % H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 16); ctx.stroke(); }
+  }
+  if (mode === 'play' && P1.hint) text(HINTS[P1.hint], P1.x, G + 26 + (P1.hint === 'full' ? 0 : 0), 17, P1.hint === 'full' ? '#fff' : '#ffe9a8', 'center');
+
+  // heads-up display
+  const pct = Math.min(1, delivered / L.wood), bw = 230, bx = W / 2 - bw / 2 + 30;
+  let label = `Level ${levelIndex + 1}: ${L.name}`;
+  ctx.font = '700 22px ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif';
+  if (12 + padL + ctx.measureText(label).width > bx - 12) label = L.name;
+  text(label, 12 + padL, 28, 22, '#fff8e7', 'left');
+  R(ctx, bx - 4, 12, bw + 8, 32, 16, 'rgba(30,18,8,.85)');
+  if (pct > 0) R(ctx, bx, 16, Math.max(24, bw * pct), 24, 12, '#b5651d');
+  text(`Wood on truck: ${delivered} / ${L.wood}`, bx + bw / 2, 29, 16, '#fff', 'center');
+  const sec = Math.ceil(timeLeft);
+  text(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, W - 12 - padR, 29, 28, timeLeft < 10 ? (Math.sin(clock * 10) > 0 ? '#ff6a55' : '#ffd1c9') : '#fff8e7', 'right');
+  text(`${ch.name}: carrying ${P1.carry} of ${capacity()}`, 12 + padL, 62, 16, '#fff8e7', 'left');
+  let py = 52;   // power-up timers, under the clock
+  for (const k in active) {
+    const px = W - 12 - padR - 140;
+    R(ctx, px, py, 140, 24, 12, 'rgba(30,18,8,.85)');
+    R(ctx, px + 3, py + 3, Math.max(20, 134 * active[k] / POWERS[k].time), 18, 9, POWERS[k].color);
+    text(POWERS[k].label.replace('!', ''), px + 70, py + 12, 12, '#fff', 'center'); py += 30;
+  }
+  for (const f of floats) { ctx.globalAlpha = Math.min(1, f.t * 2); text(f.txt, clamp(f.x, 160, W - 160), f.y, 28, f.col, 'center'); }
+  ctx.globalAlpha = 1;
+  if (mode === 'play' && tipTime > 0) { ctx.globalAlpha = Math.min(1, tipTime); text(L.tip, W / 2, 120, 24, '#fff', 'center'); ctx.globalAlpha = 1; }
+  if (usingTouch && mode === 'play') {
+    ctx.globalAlpha = .6;
+    for (const [x, d, on] of [[80, -1, keys.l], [200, 1, keys.r]]) {
+      C(ctx, x, 530, 44, on ? '#f0a500' : '#2e7d4f');
+      P(ctx, [x + d * 16, 530, x - d * 10, 514, x - d * 10, 546], '#fff');
+    }
+    C(ctx, 870, 520, 58, keys.act ? '#f0a500' : '#b5651d');
+    ctx.globalAlpha = 1;
+    text(P1.hint === 'pick' ? 'PICK UP' : P1.hint === 'drop' ? 'PUT DOWN' : 'CHOP', 870, 520, 19, '#fff', 'center');
+  }
+}
+
+/* ---------- screens ---------- */
+const starText = n => '★'.repeat(n) + `<span class="off">${'★'.repeat(3 - n)}</span>`;
+const dots = n => '●'.repeat(n) + '○'.repeat(3 - n);
+function show(html) {
+  card.innerHTML = html; overlay.hidden = false; pauseBtn.hidden = true; clearInput(); placeHome();
+  const b = card.querySelector('[data-main]'); if (b) b.focus({ preventScroll: true });
+}
+card.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'level') startLevel(+b.dataset.i);
+  else if (a === 'char') { save.char = +b.dataset.i; store(); chooser(); }
+  else if (a === 'chooser') chooser();
+  else if (a === 'levels') levels();
+  else if (a === 'resume') resume();
+});
+pauseBtn.addEventListener('click', pause);
+function menu() {
+  mode = 'menu';
+  show(`<h1>Chopping Wood</h1><p>A game by Shiloh</p>
+    <p class="how">Chop down trees, carry the logs to the wood pile, and the loggers will take them away in their truck!</p>
+    <div class="row"><button data-act="chooser" data-main>Play</button></div>`);
+}
+function chooser() {
+  mode = 'menu';
+  show(`<h2>Pick your chopper!</h2>
+    <p class="how">Every chopper is good at something different.</p>
+    <div class="chars">${CHARS.map((c, i) => `<button data-act="char" data-i="${i}" aria-pressed="${i === save.char}" aria-label="${c.name}: speed ${c.spd}, chop ${c.chop}, carry ${c.carry}">
+      <canvas width="120" height="130" data-c="${i}"></canvas><b>${c.name}</b>
+      <span class="stat">Speed <i>${dots(c.spd)}</i></span><span class="stat">Chop <i>${dots(c.chop)}</i></span><span class="stat">Carry <i>${dots(c.carry)}</i></span></button>`).join('')}</div>
+    <div class="row"><button data-act="levels" data-main>Go with ${CHARS[save.char].name} →</button></div>`);
+  card.querySelectorAll('canvas[data-c]').forEach(c => {
+    const g = c.getContext('2d'), k = CHARS[+c.dataset.c];
+    g.translate(56, 122); g.scale(.9, .9);
+    drawChar(g, k, { walk: 0, moving: false, arm: .6, carry: 0 });
+  });
+}
+function levels() {
+  mode = 'menu';
+  const open = Math.min(save.stars.filter(s => s > 0).length, LEVELS.length - 1);
+  show(`<h2>Choose a level</h2>
+    <p class="how">${usingTouch ? 'Tap the arrows to walk. Tap the big button to chop, pick up and put down.'
+      : 'Walk with the <kbd>arrow keys</kbd>. Press <kbd>Space</kbd> to chop, pick up logs and put them down.'}</p>
+    <div class="levels">${LEVELS.map((l, i) => {
+      const s = save.stars[i] || 0;
+      return `<button data-act="level" data-i="${i}" ${i > open ? 'disabled' : ''} ${i === open ? 'data-main' : ''}>${i + 1}. ${l.name}<small>${i > open ? '🔒' : '★'.repeat(s)}</small></button>`;
+    }).join('')}</div>
+    <div class="row"><button data-act="chooser">Change chopper (${CHARS[save.char].name})</button></div>`);
+}
+function pause() { mode = 'pause'; show(`<h2>Paused</h2><div class="row"><button data-act="resume" data-main>Keep playing</button><button data-act="level" data-i="${levelIndex}">Start over</button><button data-act="levels">All levels</button></div>`); }
+function resume() { mode = 'play'; overlay.hidden = true; pauseBtn.hidden = false; clearInput(); placeHome(); if (document.activeElement) document.activeElement.blur(); }
+function finish(won) {
+  mode = 'end';
+  if (!won) {
+    show(`<h2>Time's up!</h2><p>The loggers got ${delivered} of ${L.wood} logs. ${delivered / L.wood > .7 ? 'So close! Try again!' : 'Give it another try!'}</p>
+      <div class="row"><button data-act="level" data-i="${levelIndex}" data-main>Try again</button><button data-act="levels">All levels</button></div>`);
+    return;
+  }
+  const left = timeLeft / L.time, stars = left > .35 ? 3 : left > .15 ? 2 : 1, last = levelIndex === LEVELS.length - 1;
+  save.stars[levelIndex] = Math.max(save.stars[levelIndex] || 0, stars); store();
+  show(`<h2>${last ? 'You chopped the whole forest!' : 'The loggers have all their wood!'}</h2><div class="stars">${starText(stars)}</div>
+    <p>${ch.name} chopped ${L.wood} logs with ${Math.floor(timeLeft)} seconds left.</p>
+    <div class="row">${last ? '' : `<button data-act="level" data-i="${levelIndex + 1}" data-main>Next level</button>`}
+    <button data-act="level" data-i="${levelIndex}">Play again</button><button data-act="levels" ${last ? 'data-main' : ''}>All levels</button></div>`);
+}
+
+/* ---------- go! ---------- */
+let prev = 0;
+function frame(t) {
+  let dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t;
+  while (dt > 0 && mode === 'play') { const s = Math.min(dt, 1 / 60); step(s); dt -= s; }
+  draw(); requestAnimationFrame(frame);
+}
+// Lets us play-test from the browser console.
+window.CW = { start: startLevel, step, draw, keys, LEVELS, CHARS, save, queue() { actQueued = true; }, get s() { return { mode, P1, trees, logs, pile, truck, delivered, timeLeft, L, ch, active, context: context() }; } };
+startLevel(0); menu(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
