@@ -91,20 +91,21 @@
    SHILOH'S SETTINGS: change these numbers to change the game!
    =================================================================== */
 const SETTINGS = {
-  walkSpeed: [0, 150, 200, 255],   // how fast speed 1, 2 and 3 walk
-  chopPower: [0, 1, 1.5, 2],       // how hard chop 1, 2 and 3 hit
+  walkSpeed: [0, 140, 180, 220, 265],   // how fast speed 1, 2, 3 and 4 walk
+  chopPower: [0, 1, 1.4, 1.8, 2.3],     // how hard chop 1, 2, 3 and 4 hit
   truckSize: 8,                    // how many logs fit on the loggers' truck
+  growTime: 10,                    // seconds a new tree takes to grow tall
   powerupEvery: 12                 // seconds between power-ups
 };
 
 // trees: how many chops a tree takes (with chop 1), logs: logs per tree,
 // regrow: seconds before a new tree grows, wood: logs the loggers need
 const LEVELS = [
-  { name: 'Sunny Forest', tip: 'Chop a tree, then carry the logs to the wood pile!', wood: 8, time: 75, trees: 4, logs: 2, regrow: 6 },
-  { name: 'Old Oak Woods', tip: 'Big old oak trees take more chops.', wood: 14, time: 100, trees: 6, logs: 3, regrow: 7, oak: true },
-  { name: 'Busy Loggers', tip: 'The loggers need lots of wood today!', wood: 20, time: 110, trees: 5, logs: 3, regrow: 6 },
-  { name: 'Rainy Woods', tip: 'It\'s muddy! Everyone walks a little slower.', wood: 18, time: 110, trees: 5, logs: 3, regrow: 7, rain: true },
-  { name: 'Giant Forest', tip: 'Giant trees drop 4 logs each!', wood: 28, time: 160, trees: 8, logs: 4, regrow: 9, giant: true }
+  { name: 'Sunny Forest', tip: 'Chop a tree, then carry the logs to the wood pile!', wood: 8, time: 75, trees: 4, logs: 2, regrow: 24 },
+  { name: 'Old Oak Woods', tip: 'Big old oak trees take more chops.', wood: 14, time: 120, trees: 6, logs: 3, regrow: 28, oak: true },
+  { name: 'Busy Loggers', tip: 'The loggers need lots of wood today!', wood: 20, time: 140, trees: 5, logs: 3, regrow: 24 },
+  { name: 'Rainy Woods', tip: 'It\'s muddy! Everyone walks a little slower.', wood: 18, time: 140, trees: 5, logs: 3, regrow: 28, rain: true },
+  { name: 'Giant Forest', tip: 'Giant trees drop 4 logs each!', wood: 28, time: 190, trees: 8, logs: 4, regrow: 36, giant: true }
 ];
 
 const POWERS = {
@@ -155,54 +156,54 @@ function Ln(g, x1, y1, x2, y2, w, col) { g.strokeStyle = col; g.lineWidth = w; g
 function eye(g, x, y, r) { C(g, x, y, r + 1.6, '#fff'); C(g, x + r * .35, y, r, '#222'); C(g, x + r * .6, y - r * .4, r * .35, '#fff'); }
 
 /* ---------- the 10 characters ----------
-   Each is drawn standing on (0,0), facing right. spd / chop / carry go from 1 to 3. */
+   Each is drawn standing on (0,0), facing right. spd / chop / carry go from 1 to 4. */
 const CHARS = [
-  { name: 'Robot', spd: 2, chop: 2, carry: 2, leg: '#3a3f4a', arm: '#3a3f4a', hip: 28, sx: 6, sy: -62, top: -118,
+  { name: 'Robot', spd: 3, chop: 3, carry: 2, leg: '#3a3f4a', arm: '#3a3f4a', hip: 28, sx: 6, sy: -62, top: -118,
     body(g) { R(g, -17, -72, 34, 46, 8, '#2aa5a0'); R(g, -9, -60, 18, 10, 3, '#e9f7f5'); C(g, -4, -55, 2.5, '#d4411e'); C(g, 4, -55, 2.5, '#1f9d55'); },
     head(g) { Ln(g, 0, -100, 0, -111, 3, '#3a3f4a'); C(g, 0, -113, 5, '#ff4d3d'); R(g, -16, -102, 34, 30, 10, '#37c0ba'); R(g, -7, -97, 23, 19, 7, '#12302f'); E(g, 8, -88, 4, 5, '#9dfff5'); } },
-  { name: 'Monkey', spd: 3, chop: 1, carry: 2, leg: '#7a4d24', arm: '#7a4d24', hip: 26, sx: 6, sy: -60, top: -102,
+  { name: 'Monkey', spd: 4, chop: 2, carry: 2, leg: '#7a4d24', arm: '#7a4d24', hip: 26, sx: 6, sy: -60, top: -102,
     tail(g) { g.strokeStyle = '#7a4d24'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-12, -38); g.bezierCurveTo(-42, -36, -46, -70, -30, -74); g.arc(-26, -70, 5, Math.PI * 1.2, Math.PI * 3); g.stroke(); },
     body(g) { E(g, 0, -48, 16, 21, '#8b5a2b'); E(g, 5, -46, 9, 14, '#d9b48a'); },
     head(g) { C(g, -12, -86, 7, '#8b5a2b'); C(g, -12, -86, 4, '#e3c097'); C(g, 0, -84, 17, '#8b5a2b'); E(g, 8, -81, 11, 11, '#e3c097'); eye(g, 8, -87, 2.4);
       C(g, 16, -80, 1.3, '#5a3a1a'); g.strokeStyle = '#5a3a1a'; g.lineWidth = 1.6; g.beginPath(); g.arc(11, -78, 4, .3, 1.6); g.stroke(); } },
-  { name: 'Crocodile', spd: 1, chop: 3, carry: 2, leg: '#3f8a22', arm: '#3f8a22', hip: 26, sx: 6, sy: -62, top: -112,
+  { name: 'Crocodile', spd: 2, chop: 4, carry: 2, leg: '#3f8a22', arm: '#3f8a22', hip: 26, sx: 6, sy: -62, top: -112,
     tail(g) { P(g, [-10, -44, -10, -24, -58, -6], '#4c9a2a'); for (let i = 0; i < 4; i++) P(g, [-18 - i * 10, -40 + i * 7, -14 - i * 10, -46 + i * 7, -10 - i * 10, -39 + i * 7], '#3f8a22'); },
     body(g) { E(g, 0, -50, 18, 24, '#4c9a2a'); E(g, 6, -48, 9, 17, '#cfe08a'); },
     head(g) { C(g, 0, -88, 14, '#4c9a2a'); R(g, 0, -96, 46, 12, 5, '#4c9a2a'); R(g, 2, -85, 40, 7, 3, '#3f8a22');
       for (let i = 0; i < 6; i++) P(g, [8 + i * 6, -84, 11 + i * 6, -79, 14 + i * 6, -84], '#fff');
       C(g, 4, -100, 7, '#4c9a2a'); eye(g, 5, -101, 2.4); C(g, 43, -93, 1.5, '#1d3d10'); } },
-  { name: 'Elephant', spd: 1, chop: 2, carry: 3, leg: '#7d8894', arm: '#7d8894', hip: 28, legW: 13, sx: 6, sy: -64, top: -112,
+  { name: 'Elephant', spd: 1, chop: 3, carry: 4, leg: '#7d8894', arm: '#7d8894', hip: 28, legW: 13, sx: 6, sy: -64, top: -112,
     tail(g) { Ln(g, -18, -50, -26, -36, 3, '#7d8894'); },
     body(g) { E(g, 0, -54, 22, 27, '#8e9aa6'); },
     head(g) { C(g, 4, -90, 19, '#8e9aa6'); E(g, -8, -88, 12, 17, '#7d8894'); E(g, -8, -88, 7, 12, '#c9a9b4');
       g.strokeStyle = '#8e9aa6'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(18, -86); g.quadraticCurveTo(34, -78, 30, -60); g.quadraticCurveTo(29, -54, 36, -56); g.stroke();
       Ln(g, 15, -79, 24, -74, 3, '#fffaf0'); eye(g, 12, -95, 2.4); } },
-  { name: 'Alligator', spd: 2, chop: 3, carry: 1, leg: '#33491f', arm: '#33491f', hip: 26, sx: 6, sy: -62, top: -110,
+  { name: 'Alligator', spd: 3, chop: 4, carry: 1, leg: '#33491f', arm: '#33491f', hip: 26, sx: 6, sy: -62, top: -110,
     tail(g) { P(g, [-10, -46, -10, -24, -56, -8], '#3f5a2a'); },
     body(g) { E(g, 0, -50, 18, 24, '#3f5a2a'); E(g, 6, -48, 9, 17, '#b9c27a'); for (let i = 0; i < 4; i++) C(g, -15, -64 + i * 9, 3.5, '#33491f'); },
     head(g) { C(g, 0, -88, 15, '#3f5a2a'); E(g, 22, -89, 24, 10, '#3f5a2a'); E(g, 21, -82, 21, 5, '#33491f');
       for (let i = 0; i < 4; i++) P(g, [10 + i * 8, -83, 13 + i * 8, -78, 16 + i * 8, -83], '#fff');
       C(g, 4, -100, 7, '#3f5a2a'); eye(g, 5, -101, 2.4); C(g, 42, -92, 1.6, '#1b2a0e'); } },
-  { name: 'Chimpanzee', spd: 2, chop: 1, carry: 3, leg: '#2f2118', arm: '#2f2118', hip: 28, sx: 7, sy: -66, top: -112,
+  { name: 'Chimpanzee', spd: 2, chop: 2, carry: 4, leg: '#2f2118', arm: '#2f2118', hip: 28, sx: 7, sy: -66, top: -112,
     body(g) { E(g, 0, -54, 20, 26, '#3d2b1f'); E(g, 6, -52, 10, 15, '#5a4232'); },
     head(g) { C(g, -14, -92, 8, '#d8a98a'); C(g, 0, -92, 18, '#3d2b1f'); E(g, 8, -89, 12, 13, '#d8a98a'); E(g, 14, -82, 9, 7, '#d8a98a');
       Ln(g, 3, -99, 15, -99, 3, '#3d2b1f'); eye(g, 9, -94, 2.4); C(g, 19, -84, 1.3, '#5a3a2a'); Ln(g, 10, -79, 18, -79, 1.6, '#5a3a2a'); } },
-  { name: 'Red Robot', spd: 3, chop: 2, carry: 1, leg: '#555b66', arm: '#555b66', hip: 34, sx: 6, sy: -72, top: -130,
+  { name: 'Red Robot', spd: 4, chop: 3, carry: 1, leg: '#555b66', arm: '#555b66', hip: 34, sx: 6, sy: -72, top: -130,
     body(g) { R(g, -19, -82, 38, 50, 6, '#d64933'); R(g, -13, -74, 26, 8, 3, '#f0a500'); C(g, -12, -42, 2.5, '#7a1f12'); C(g, 12, -42, 2.5, '#7a1f12'); },
     head(g) { R(g, -5, -92, 10, 12, 0, '#555b66'); E(g, 0, -106, 20, 16, '#c9ced6'); C(g, 8, -106, 8, '#fff'); C(g, 10, -106, 4, '#d64933');
       Ln(g, -8, -120, -12, -128, 3, '#555b66'); Ln(g, 8, -120, 12, -128, 3, '#555b66'); } },
-  { name: 'Tortoise', spd: 1, chop: 3, carry: 2, leg: '#86a24e', arm: '#86a24e', hip: 22, legW: 11, sx: 8, sy: -54, top: -98,
+  { name: 'Tortoise', spd: 1, chop: 4, carry: 3, leg: '#86a24e', arm: '#86a24e', hip: 22, legW: 11, sx: 8, sy: -54, top: -98,
     body(g) { E(g, 2, -44, 16, 20, '#9cb85f'); E(g, -7, -52, 21, 26, '#8a5a2c');
       g.strokeStyle = '#b07a3c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-14, -70); g.lineTo(-4, -60); g.lineTo(-18, -48); g.moveTo(-4, -60); g.lineTo(6, -48); g.lineTo(-6, -34); g.moveTo(-18, -48); g.lineTo(-6, -34); g.stroke(); },
     head(g) { R(g, 2, -84, 11, 18, 5, '#9cb85f'); E(g, 14, -86, 13, 10, '#9cb85f'); eye(g, 18, -89, 2.3);
       g.strokeStyle = '#4f6a24'; g.lineWidth = 1.6; g.beginPath(); g.arc(19, -84, 5, .2, 1.3); g.stroke(); } },
-  { name: 'Goat', spd: 3, chop: 2, carry: 1, leg: '#e0d6c2', arm: '#e0d6c2', hip: 28, sx: 6, sy: -62, top: -110, hoof: '#6b5a48',
+  { name: 'Goat', spd: 3, chop: 2, carry: 3, leg: '#e0d6c2', arm: '#e0d6c2', hip: 28, sx: 6, sy: -62, top: -110, hoof: '#6b5a48',
     tail(g) { E(g, -18, -60, 5, 3, '#f1ebdd', -.6); },
     body(g) { E(g, 0, -50, 19, 22, '#f1ebdd'); },
     head(g) { g.strokeStyle = '#8b7d6b'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(2, -98); g.quadraticCurveTo(-12, -112, -18, -96); g.stroke();
       E(g, 6, -88, 12, 14, '#f1ebdd'); E(g, 15, -82, 11, 8, '#f1ebdd'); E(g, -6, -92, 9, 4, '#e0d6c2', -.3);
       P(g, [12, -76, 20, -76, 15, -64], '#d8cfbd'); C(g, 11, -91, 3.4, '#fff'); R(g, 9.5, -92, 4, 2, 1, '#222'); C(g, 24, -84, 1.3, '#8b7d6b'); } },
-  { name: 'Hedgehog', spd: 3, chop: 1, carry: 2, leg: '#b98e62', arm: '#b98e62', hip: 22, sx: 7, sy: -50, top: -96,
+  { name: 'Hedgehog', spd: 4, chop: 1, carry: 3, leg: '#b98e62', arm: '#b98e62', hip: 22, sx: 7, sy: -50, top: -96,
     body(g) { for (let i = 0; i < 13; i++) { const a = Math.PI * .45 + i * .16, cx = -4, cy = -52;
         P(g, [cx + Math.cos(a) * 18 - Math.sin(a) * 6, cy - Math.sin(a) * 18 - Math.cos(a) * 6, cx + Math.cos(a) * 34, cy - Math.sin(a) * 34, cx + Math.cos(a) * 18 + Math.sin(a) * 6, cy - Math.sin(a) * 18 + Math.cos(a) * 6], i % 2 ? '#5a3d24' : '#6b4a2e'); }
       E(g, -4, -50, 22, 24, '#6b4a2e'); E(g, 4, -42, 13, 17, '#d9b48a'); },
@@ -239,7 +240,7 @@ function shade(col) {
   return `rgb(${(n >> 16) * f | 0},${((n >> 8) & 255) * f | 0},${(n & 255) * f | 0})`;
 }
 function drawAxe(g, x, y, a, gold) {
-  const dx = Math.sin(a), dy = Math.cos(a), ex = x + dx * 30, ey = y + dy * 30, nx = Math.cos(a), ny = -Math.sin(a);
+  const dx = Math.sin(a), dy = Math.cos(a), ex = x + dx * 30, ey = y + dy * 30, nx = -Math.cos(a), ny = Math.sin(a);
   Ln(g, x - dx * 6, y - dy * 6, ex, ey, 4.5, '#8b5a2b');
   P(g, [ex - dx * 9, ey - dy * 9, ex + dx * 3, ey + dy * 3, ex + dx * 6 + nx * 15, ey + dy * 6 + ny * 15, ex - dx * 12 + nx * 15, ey - dy * 12 + ny * 15], gold ? '#f2c230' : '#9aa3ad');
   Ln(g, ex + dx * 6 + nx * 15, ey + dy * 6 + ny * 15, ex - dx * 12 + nx * 15, ey - dy * 12 + ny * 15, 2.5, gold ? '#fff2a8' : '#e4e9ee');
@@ -392,7 +393,7 @@ function step(dt) {
       t.regrow -= dt;
       if (t.regrow <= 0) { t.state = 'growing'; t.grow = 0; }
     } else if (t.state === 'growing') {
-      t.grow += dt / 2.5;
+      t.grow += dt / SETTINGS.growTime;
       if (t.grow >= 1) Object.assign(t, newTree(t.x, t.big));
     }
   }
@@ -570,7 +571,9 @@ function draw() {
   for (const l of logs) drawLog(ctx, l.x, G - 6 + l.y, 0);
   for (const p of pickups) drawPickup(p);
   // the player
-  const a = P1.anim ? (P1.anim.t < .1 ? lerp(.6, 2.8, P1.anim.t / .1) : P1.anim.t < .17 ? lerp(2.8, 1.35, (P1.anim.t - .1) / .07) : lerp(1.35, .6, (P1.anim.t - .17) / .15)) : .6;
+  // the axe rests up high, lifts a little, chops DOWN, then goes back up
+  const UP = 2.6, at = P1.anim ? P1.anim.t : 1;
+  const a = at < .06 ? lerp(UP, 3.0, at / .06) : at < .13 ? lerp(3.0, 1.15, (at - .06) / .07) : lerp(1.15, UP, (at - .13) / .17);
   E(ctx, P1.x, G, 24, 6, 'rgba(0,0,0,.2)');
   ctx.save(); ctx.translate(P1.x, G); ctx.scale(P1.face, 1);
   drawChar(ctx, ch, { walk: P1.walk, moving: P1.moving, arm: a, carry: P1.carry, gold: !!active.axe });
@@ -623,7 +626,7 @@ function draw() {
 
 /* ---------- screens ---------- */
 const starText = n => '★'.repeat(n) + `<span class="off">${'★'.repeat(3 - n)}</span>`;
-const dots = n => '●'.repeat(n) + '○'.repeat(3 - n);
+const dots = n => '●'.repeat(n) + '○'.repeat(4 - n);
 function show(html) {
   card.innerHTML = html; overlay.hidden = false; pauseBtn.hidden = true; clearInput(); placeHome();
   const b = card.querySelector('[data-main]'); if (b) b.focus({ preventScroll: true });
@@ -655,7 +658,7 @@ function chooser() {
   card.querySelectorAll('canvas[data-c]').forEach(c => {
     const g = c.getContext('2d'), k = CHARS[+c.dataset.c];
     g.translate(56, 122); g.scale(.9, .9);
-    drawChar(g, k, { walk: 0, moving: false, arm: .6, carry: 0 });
+    drawChar(g, k, { walk: 0, moving: false, arm: 2.6, carry: 0 });
   });
 }
 function levels() {
