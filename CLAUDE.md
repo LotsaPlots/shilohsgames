@@ -7,6 +7,8 @@ Hosted on GitHub Pages from `main` of LotsaPlots/shilohsgames; `CNAME` holds the
 ## Layout
 - `index.html`: the homepage. Add a card for every new game.
 - `games/<game-name>/index.html`: one folder per game, self-contained.
+- `counter.js`: visitor counter (GoatCounter). Every page loads it just before `</body>`;
+  games use `<script src="../../counter.js" defer></script>`.
 
 ## Rules for every game
 - **Home button, always on screen.** Every game has a fixed Home button (top-left,
