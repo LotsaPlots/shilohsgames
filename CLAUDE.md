@@ -13,6 +13,9 @@ Hosted on GitHub Pages from `main` of LotsaPlots/shilohsgames; `CNAME` holds the
   its page a description and canonical link like the other games have.
 - `<32 letters and numbers>.txt`: IndexNow key, lets us tell Bing about new pages. Public on purpose.
 - `google<code>.html`: proves to Google Search Console that we own the site. Never remove it.
+- `_storage/<game-name>/`: finished games taken off the site. GitHub Pages skips folders starting
+  with `_` (so never add a `.nojekyll` file). To bring one back: move it to `games/`, put its
+  `homepage-card.html` back in `index.html`, and add it to the sitemap.
 
 ## Rules for every game
 - **Home button, always on screen.** Every game has a fixed Home button (top-left,
