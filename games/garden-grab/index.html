@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Garden Grab</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #3d2a4a; }
+  body {
+    font-family: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+    color: #fff8e7; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  /* This game fills the whole screen, so the game's corner and the screen's corner are the same place. */
+  #pause, #home { position: fixed; top: 8px; height: 42px; z-index: 5; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  #pause { right: 8px; width: 42px; padding: 0; font-size: 17px; border-radius: 50%; }
+  #home {
+    left: 8px; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 11px;
+    border-radius: 21px; text-decoration: none; font-weight: 700; font-size: 19px;
+    color: #7a3d94; background: #fff4d9; border: 3px solid #a65cc2;
+  }
+  #home:hover { background: #f6e2ff; }
+  #home:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  #home svg { width: 22px; height: 22px; }
+  #overlay {
+    position: fixed; inset: 0; display: grid; place-items: center; padding: 60px 14px 14px;
+    background: rgba(45, 28, 56, .62); overflow: auto; touch-action: auto;
+  }
+  [hidden] { display: none !important; }
+  .card {
+    width: min(660px, 100%); padding: clamp(14px, 3.5vh, 28px); text-align: center; margin: auto;
+    background: #fff4d9; color: #3b2445; border-radius: 22px; border: 5px solid #a65cc2;
+  }
+  h1 { font-size: clamp(30px, 7vh, 56px); line-height: 1; color: #7a3d94; }
+  h2 { font-size: clamp(24px, 5vh, 36px); color: #7a3d94; }
+  p { margin-top: 10px; font-size: clamp(15px, 2.6vh, 19px); line-height: 1.4; }
+  .how { font-size: 15px; }
+  .stars { font-size: clamp(34px, 8vh, 60px); letter-spacing: 6px; line-height: 1.2; color: #f0a500; }
+  .stars .off { color: #dcc9a0; }
+  button {
+    font: inherit; font-weight: 700; font-size: 20px; color: #fff; background: #7a3d94;
+    border: 0; border-radius: 14px; padding: 12px 24px; cursor: pointer; box-shadow: 0 4px 0 #4e2460;
+  }
+  button:hover { background: #9150ad; }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 #4e2460; }
+  button:focus-visible { outline: 4px solid #f0a500; outline-offset: 2px; }
+  button:disabled { background: #cbbb95; box-shadow: none; cursor: not-allowed; color: #6f6040; }
+  .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 16px; }
+  .levels button { font-size: 15px; padding: 10px 4px; line-height: 1.25; }
+  .levels small { display: block; font-size: 16px; color: #ffd56b; min-height: 20px; }
+  .chars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 14px; }
+  @media (max-width: 520px) { .chars { grid-template-columns: repeat(3, 1fr); } }
+  .chars button {
+    background: #fbe7bb; color: #3b2445; box-shadow: 0 3px 0 #d8bd85; padding: 6px 2px 8px;
+    font-size: 14px; border: 3px solid transparent;
+  }
+  .chars button:hover { background: #ffe9b0; }
+  .chars button[aria-pressed="true"] { border-color: #7a3d94; background: #f3e0fb; }
+  .chars canvas { display: block; width: 64px; max-width: 100%; height: auto; margin: 0 auto 2px; }
+  .powers { display: flex; justify-content: center; gap: 8px 18px; flex-wrap: wrap; margin-top: 12px; font-size: 15px; }
+  .powers span { display: inline-flex; align-items: center; gap: 6px; }
+  .powers canvas { width: 32px; height: 32px; }
+  kbd { font: inherit; font-weight: 700; background: #f0dcae; border-radius: 6px; padding: 1px 7px; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Garden Grab game"></canvas>
+<button id="pause" aria-label="Pause" hidden>❚❚</button>
+<!-- Every game on Shiloh's Games has this Home button, always on screen. -->
+<a id="home" href="../../" aria-label="Back to Shiloh's Games home page" title="Home">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8h-3v9h-5v-6h-2v6H6v-9z" fill="#7a3d94"/></svg>Home
+</a>
+<div id="overlay"><div class="card" id="card"></div></div>
+<script>
+  // Opened as a file on this computer (not on the website), a link to a folder shows a
+  // file list instead of the page, so go to that folder's index.html instead.
+  if (location.protocol === 'file:') document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]'), h = a && a.getAttribute('href');
+    if (h && h.endsWith('/') && !/^[a-z]+:/i.test(h)) { e.preventDefault(); location.href = h + 'index.html'; }
+  });
+</script>
+
+<script>
+(() => {
+'use strict';
+
+/* ===================================================================
+   SHILOH'S SETTINGS: change these numbers to change the game!
+   =================================================================== */
+const SETTINGS = {
+  speed: 7,            // how many squares you move each second
+  hearts: 3,           // how many tries you get in each level
+  zoomSpeed: 1.6,      // how much faster the ZOOM power-up makes you
+  zoomTime: 6,         // seconds ZOOM lasts
+  eagleTime: 8,        // seconds EAGLE EYE lasts (see the whole garden)
+  shieldTime: 5,       // seconds SUPER SHIELD lasts (nothing can stop you)
+  powerupEvery: 7      // seconds between power-ups
+};
+
+// w, h: size of the garden. rivals: how many other critters. goal: how much you need (%).
+// rivalSpeed: squares each second. trip: how far they dare to go. hunt: how often they chase your trail (0 to 1).
+const LEVELS = [
+  { name: 'Little Garden', tip: 'Go out, make a loop, and come back home!', w: 34, h: 24, rivals: 1, goal: 50, rivalSpeed: 4, trip: 4, hunt: 0 },
+  { name: 'Veggie Patch',  tip: 'Cross a critter\'s trail to send it away!', w: 44, h: 30, rivals: 2, goal: 45, rivalSpeed: 4.4, trip: 5, hunt: 0.03 },
+  { name: 'Busy Meadow',   tip: 'Watch out! Don\'t let them cross YOUR trail.', w: 54, h: 38, rivals: 3, goal: 40, rivalSpeed: 4.7, trip: 7, hunt: 0.06 },
+  { name: 'Big Backyard',  tip: 'Get the EAGLE EYE to see where everyone is!', w: 64, h: 44, rivals: 4, goal: 35, rivalSpeed: 5, trip: 8, hunt: 0.1 },
+  { name: 'Giant Garden',  tip: 'Everyone is here. Grab all you can!', w: 76, h: 52, rivals: 5, goal: 30, rivalSpeed: 5.3, trip: 9, hunt: 0.14 }
+];
+
+const POWERS = {
+  eagle:  { label: 'EAGLE EYE!',    say: 'See the whole garden', color: '#2f7de1', time: SETTINGS.eagleTime },
+  zoom:   { label: 'ZOOM!',         say: 'Go super fast',        color: '#e4572e', time: SETTINGS.zoomTime },
+  shield: { label: 'SUPER SHIELD!', say: 'Nothing can stop you', color: '#1f9d55', time: SETTINGS.shieldTime }
+};
+
+// land: garden colour, dark: edges and trail, petals: how many petals the flowers have
+const CHARS = [
+  { name: 'Robot',     land: '#58cfc6', dark: '#16807a', flower: '#ffffff', petals: 4 },
+  { name: 'Bee',       land: '#ffd75e', dark: '#b07d00', flower: '#ff8c1a', petals: 6 },
+  { name: 'Ladybug',   land: '#ff8a7a', dark: '#b3281a', flower: '#fff2a8', petals: 5 },
+  { name: 'Frog',      land: '#9bdc6a', dark: '#3f7f1c', flower: '#ff6fae', petals: 5 },
+  { name: 'Bunny',     land: '#ffb3d6', dark: '#b8437e', flower: '#ffffff', petals: 7 },
+  { name: 'Butterfly', land: '#c3a2ff', dark: '#6438b8', flower: '#ffe04d', petals: 4 }
+];
+
+/* ---------- basics ---------- */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const overlay = document.getElementById('overlay'), card = document.getElementById('card');
+const pauseBtn = document.getElementById('pause'), homeBtn = document.getElementById('home');
+const TAU = Math.PI * 2;
+const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];   // right, down, left, up
+const rnd = (a, b) => a + Math.random() * (b - a);
+const rint = (a, b) => Math.floor(rnd(a, b + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const FONT = 'ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif';
+
+let VW = 1, VH = 1, dpr = 1;
+function resize() {
+  VW = innerWidth; VH = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
+}
+addEventListener('resize', resize); resize();
+
+let save = { stars: [], char: 0 };
+try { const s = JSON.parse(localStorage.getItem('gardenGrab')); if (s && Array.isArray(s.stars)) save = s; } catch (e) {}
+if (!CHARS[save.char]) save.char = 0;
+function store() { try { localStorage.setItem('gardenGrab', JSON.stringify(save)); } catch (e) {} }
+
+/* ---------- game state ----------
+   owner[cell] = whose garden it is (0 = mud), trail[cell] = whose trail is on it.
+   Player ids start at 1, and you are always number 1. */
+let mode = 'menu', levelIndex = 0, L, GW, GH, N, owner, trail, players, me;
+let pickups, powerTimer, active, parts, floats, clock = 0, tipTime = 0, hearts, ready, view = 0, camX = 0, camY = 0;
+let board, bctx;                 // a small picture of the whole garden, used when zoomed out
+const BP = 14;
+const idx = (x, y) => y * GW + x;
+const inside = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH;
+
+function startLevel(i) {
+  levelIndex = i; L = LEVELS[i]; GW = L.w; GH = L.h; N = GW * GH;
+  owner = new Uint8Array(N); trail = new Uint8Array(N);
+  seen = new Int32Array(N); firstDir = new Int8Array(N); queue = new Int32Array(N); stamp = 0;
+  board = document.createElement('canvas'); board.width = GW * BP; board.height = GH * BP; bctx = board.getContext('2d');
+  for (let c = 0; c < N; c++) paintCell(c);
+  const others = CHARS.map((_, k) => k).filter(k => k !== save.char).sort(() => Math.random() - .5);
+  players = [save.char, ...others.slice(0, L.rivals)].map((k, n) => ({
+    id: n + 1, ch: CHARS[k], x: 0, y: 0, px: 0, py: 0, t: 1, dir: 0, queue: [], trail: [], land: 0,
+    alive: false, wait: 0, shield: 0, plan: null
+  }));
+  me = players[0]; hearts = SETTINGS.hearts; pickups = []; powerTimer = 3; active = {}; parts = []; floats = [];
+  for (const p of players) spawn(p);
+  camX = me.x + .5; camY = me.y + .5; view = 0; ready = true; tipTime = 5;
+  clearInput(); mode = 'play'; overlay.hidden = true; pauseBtn.hidden = false;
+  if (document.activeElement) document.activeElement.blur();
+}
+
+// Put a critter on a fresh little garden, as far from everyone else as we can.
+function spawn(p) {
+  let best = null, score = -1;
+  for (let k = 0; k < 90; k++) {
+    const x = rint(3, GW - 4), y = rint(3, GH - 4);
+    let free = 0;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const c = idx(x + a, y + b); if (!owner[c] && !trail[c]) free++; }
+    if (free < 25 && !(p === me && free >= 9)) continue;
+    let d = 99;
+    for (const q of players) if (q !== p && q.alive) d = Math.min(d, Math.abs(q.x - x) + Math.abs(q.y - y));
+    d = Math.min(d, 28) + free / 50;
+    if (d > score) { score = d; best = { x, y }; }
+  }
+  if (!best) {
+    if (p !== me) { p.wait = 3; return; }          // no room for a rival right now, try again later
+    best = { x: rint(3, GW - 4), y: rint(3, GH - 4) };
+  }
+  for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+    const c = idx(best.x + a, best.y + b);
+    if (!owner[c] || p === me) { owner[c] = p.id; }
+  }
+  place(p, best.x, best.y);
+  p.alive = true; repaint(); recount();
+}
+function place(p, x, y) {
+  p.x = p.px = x; p.y = p.py = y; p.t = 1; p.queue = []; p.plan = null;
+  p.dir = x < GW / 2 ? 0 : 2;
+}
+function clearTrail(p) {
+  for (const c of p.trail) if (trail[c] === p.id) trail[c] = 0;
+  p.trail = [];
+}
+function recount() {
+  for (const p of players) p.land = 0;
+  for (let c = 0; c < N; c++) if (owner[c]) players[owner[c] - 1].land++;
+}
+const pct = p => p.land / N * 100;
+
+/* ---------- finding the way ---------- */
+let seen, firstDir, queue, stamp;
+// Looks for the closest cell where goal(c) is true, never stepping on p's own trail.
+// Gives back which way to go first (or -1).
+function findWay(p, goal, limit) {
+  stamp++; let head = 0, tail = 0; const s = idx(p.x, p.y);
+  seen[s] = stamp; firstDir[s] = -1; queue[tail++] = s;
+  const order = [p.dir, (p.dir + 1) % 4, (p.dir + 3) % 4, (p.dir + 2) % 4];
+  while (head < tail) {
+    const c = queue[head++], x = c % GW, y = (c / GW) | 0;
+    if (c !== s && goal(c)) return firstDir[c];
+    if (limit && Math.abs(x - p.x) + Math.abs(y - p.y) > limit) continue;
+    for (const d of order) {
+      const nx = x + DX[d], ny = y + DY[d]; if (!inside(nx, ny)) continue;
+      const n = idx(nx, ny); if (seen[n] === stamp || trail[n] === p.id) continue;
+      seen[n] = stamp; firstDir[n] = c === s ? d : firstDir[c]; queue[tail++] = n;
+    }
+  }
+  return -1;
+}
+
+/* ---------- claiming land ---------- */
+function claim(p) {
+  const before = p.land;
+  for (const c of p.trail) owner[c] = p.id;
+  clearTrail(p);
+  // Walk in from the edges. Any cell we can't reach is inside the loop, so it's ours.
+  stamp++; let head = 0, tail = 0;
+  const add = c => { if (seen[c] !== stamp && owner[c] !== p.id) { seen[c] = stamp; queue[tail++] = c; } };
+  for (let x = 0; x < GW; x++) { add(x); add(idx(x, GH - 1)); }
+  for (let y = 0; y < GH; y++) { add(idx(0, y)); add(idx(GW - 1, y)); }
+  while (head < tail) {
+    const c = queue[head++], x = c % GW;
+    if (x > 0) add(c - 1); if (x < GW - 1) add(c + 1);
+    if (c >= GW) add(c - GW); if (c < N - GW) add(c + GW);
+  }
+  for (let c = 0; c < N; c++) if (seen[c] !== stamp) owner[c] = p.id;
+  repaint(); recount();
+  if (p === me) {
+    const got = p.land - before;
+    if (got > 0) floats.push({ x: p.x + .5, y: p.y - .8, t: 1.3, txt: '+' + (got / N * 100).toFixed(got / N < .1 ? 1 : 0) + '%', big: got / N > .08 });
+    for (let k = 0; k < Math.min(24, 6 + got / 6); k++) burst(p.x + .5, p.y + .5, pick([p.ch.flower, p.ch.land]));
+  }
+  // anyone with no garden left has to start again
+  for (const q of players) if (q.alive && q.land === 0) {
+    if (safe(q)) { clearTrail(q); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (inside(q.x + a, q.y + b)) owner[idx(q.x + a, q.y + b)] = q.id; repaint(); recount(); }
+    else knock(q, p);
+  }
+}
+const safe = p => p.shield > 0;
+function burst(x, y, col) { parts.push({ x, y, vx: rnd(-5, 5), vy: rnd(-5, 5), t: rnd(.4, .8), life: .8, col, r: rnd(.08, .2) }); }
+
+// p's trail got crossed (or its whole garden got taken)
+function knock(p, by) {
+  if (!p.alive || safe(p)) return;
+  for (const c of p.trail) if (Math.random() < .5) burst(c % GW + .5, ((c / GW) | 0) + .5, p.ch.land);
+  for (let k = 0; k < 20; k++) burst(p.x + .5, p.y + .5, pick([p.ch.land, '#ffffff']));
+  clearTrail(p);
+  if (p === me) {
+    hearts--;
+    floats.push({ x: p.x + .5, y: p.y - 1, t: 1.8, txt: by === me ? 'Oops! Your own trail!' : `${by.ch.name} got your trail!`, big: true });
+    if (hearts <= 0) { p.alive = false; finish(false); return; }
+    active = {};
+    if (p.land === 0) spawn(p);
+    else {                                       // you keep your garden and go back to the middle of it
+      const mine = []; let sx = 0, sy = 0;
+      for (let c = 0; c < N; c++) if (owner[c] === p.id) { mine.push(c); sx += c % GW; sy += (c / GW) | 0; }
+      sx /= mine.length; sy /= mine.length;
+      const home = mine.reduce((a, c) => Math.hypot(c % GW - sx, ((c / GW) | 0) - sy) < Math.hypot(a % GW - sx, ((a / GW) | 0) - sy) ? c : a);
+      place(p, home % GW, (home / GW) | 0);
+    }
+    p.shield = 0; ready = true; clearInput();
+  } else {
+    p.alive = false; p.wait = 5; p.plan = null;
+    for (let c = 0; c < N; c++) if (owner[c] === p.id) owner[c] = 0;
+    repaint(); recount();
+    if (by === me) floats.push({ x: p.x + .5, y: p.y - .5, t: 1.6, txt: `Bye-bye, ${p.ch.name}!`, big: true });
+  }
+}
+
+/* ---------- moving ---------- */
+// The critter has just walked onto a new cell.
+function arrive(p) {
+  const c = idx(p.x, p.y), t = trail[c];
+  if (t) {
+    const q = players[t - 1];
+    if (q === p) { if (!safe(p)) { knock(p, p); return; } }
+    else knock(q, p);
+    if (mode !== 'play' || !p.alive) return;
+  }
+  if (owner[c] === p.id) { if (p.trail.length) claim(p); }
+  else { p.trail.push(c); trail[c] = p.id; }
+}
+function goNext(p) {
+  let d = p === me ? steerMe(p) : steerRival(p);
+  let nx = p.x + DX[d], ny = p.y + DY[d];
+  if (!inside(nx, ny)) {                          // at the fence: turn along it instead of bumping
+    const free = k => inside(p.x + DX[k], p.y + DY[k]) && trail[idx(p.x + DX[k], p.y + DY[k])] !== p.id;
+    const turns = [(d + 1) % 4, (d + 3) % 4].filter(free);
+    if (!turns.length) { p.dir = d; return false; }
+    const home = p.trail.length ? findWay(p, c => owner[c] === p.id) : -1;
+    const room = k => k === 0 ? GW - p.x : k === 2 ? p.x : k === 1 ? GH - p.y : p.y;
+    d = turns.includes(home) ? home : turns.sort((a, b) => room(b) - room(a))[0];
+    nx = p.x + DX[d]; ny = p.y + DY[d];
+  }
+  p.dir = d; p.px = p.x; p.py = p.y; p.x = nx; p.y = ny; p.t = 0;
+  return true;
+}
+function steerMe(p) {
+  while (p.queue.length) {
+    const d = p.queue.shift();
+    if (d === p.dir || (d === (p.dir + 2) % 4 && p.trail.length && !safe(p))) continue;
+    return d;
+  }
+  return p.dir;
+}
+
+/* ---------- how the other critters think ---------- */
+function steerRival(p) {
+  const out = p.trail.length > 0, home = () => findWay(p, c => owner[c] === p.id);
+  const ok = d => { const x = p.x + DX[d], y = p.y + DY[d]; return inside(x, y) && trail[idx(x, y)] !== p.id; };
+  const anyWay = () => { const o = [p.dir, (p.dir + 1) % 4, (p.dir + 3) % 4].filter(ok); return o.length ? o[0] : p.dir; };
+  let plan = p.plan;
+  if (!out && (!plan || plan.step !== 'go')) {    // at home: think of a new trip
+    if (plan && plan.step === 'rest' && plan.n-- > 0 && ok(p.dir) && owner[idx(p.x + DX[p.dir], p.y + DY[p.dir])] === p.id) return p.dir;
+    const chase = me.alive && me.trail.length > 2 && !safe(me) && Math.random() < L.hunt;
+    plan = p.plan = { step: 'go', chase, d: rint(0, 3), side: pick([1, 3]), a: rint(2, L.trip), b: rint(2, L.trip), n: 0, walk: 0 };
+    // pick a way that leads to land that isn't ours yet
+    for (let k = 0; k < 4; k++) {
+      let x = p.x, y = p.y;
+      while (inside(x, y) && owner[idx(x, y)] === p.id) { x += DX[plan.d]; y += DY[plan.d]; }
+      if (inside(x + DX[plan.d], y + DY[plan.d])) break;
+      plan.d = (plan.d + 1) % 4;
+    }
+  }
+  if (!plan) plan = p.plan = { step: 'home' };
+  if (plan.chase) {
+    if (++plan.walk < 26 && me.trail.length && !safe(me) && p.trail.length < L.trip * 2.2) {
+      const d = findWay(p, c => trail[c] === me.id, 14); if (d >= 0) return d;
+    }
+    plan.chase = false; plan.step = 'home';
+  }
+  if (!out) {                                     // walking to the edge of our own garden
+    if (++plan.walk > 60 || !ok(plan.d)) { plan.walk = 0; const d = findWay(p, c => owner[c] !== p.id); if (d >= 0) { plan.d = d; return d; } return anyWay(); }
+    return plan.d;
+  }
+  // out in the open: go out, go sideways, then go home
+  if (plan.step === 'go') { if (++plan.n >= plan.a || !ok(plan.d)) { plan.step = 'side'; plan.n = 0; plan.d = (plan.d + plan.side) % 4; if (!ok(plan.d)) plan.step = 'home'; } }
+  else if (plan.step === 'side') { if (++plan.n >= plan.b || !ok(plan.d)) plan.step = 'home'; }
+  if (plan.step !== 'home' && p.trail.length > 3 && me.alive && Math.abs(me.x - p.x) + Math.abs(me.y - p.y) < 5) plan.step = 'home';   // scared of you!
+  if (plan.step === 'home') { const d = home(); return d >= 0 ? d : anyWay(); }
+  return plan.d;
+}
+
+/* ---------- update ---------- */
+function step(dt) {
+  clock += dt;
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t <= 0) parts.splice(i, 1); }
+  for (let i = floats.length - 1; i >= 0; i--) { floats[i].t -= dt; floats[i].y -= .9 * dt; if (floats[i].t <= 0) floats.splice(i, 1); }
+  if (ready) { if (!me.queue.length) return; me.dir = me.queue.shift(); ready = false; me.shield = 1.5; }
+  tipTime -= dt;
+  for (const k in active) { active[k] -= dt; if (active[k] <= 0) delete active[k]; }
+
+  for (const p of players) {
+    p.shield = Math.max(0, p.shield - dt);
+    if (!p.alive) { p.wait -= dt; if (p.wait <= 0) spawn(p); continue; }
+    let move = dt * (p === me ? SETTINGS.speed * (active.zoom ? SETTINGS.zoomSpeed : 1) : L.rivalSpeed);
+    while (move > 0 && p.alive) {
+      if (p.t >= 1 && !goNext(p)) break;
+      const go = Math.min(move, 1 - p.t); p.t += go; move -= go;
+      if (p.t >= 1 - 1e-9) { p.t = 1; arrive(p); if (mode !== 'play' || ready) return; }
+    }
+  }
+
+  // power-ups pop up not too far from you
+  powerTimer -= dt;
+  if (powerTimer <= 0) {
+    powerTimer = SETTINGS.powerupEvery;
+    if (pickups.length < 4) {
+      const have = pickups.map(q => q.kind), kinds = Object.keys(POWERS).filter(k => !have.includes(k));
+      for (let k = 0; k < 40; k++) {
+        const x = me.x + rint(-12, 12), y = me.y + rint(-9, 9);
+        if (!inside(x, y) || Math.abs(x - me.x) + Math.abs(y - me.y) < 5 || pickups.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) < 4)) continue;
+        pickups.push({ x, y, kind: pick(kinds.length ? kinds : Object.keys(POWERS)), t: 22 }); break;
+      }
+    }
+  }
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const q = pickups[i]; q.t -= dt;
+    if (Math.abs(q.x - me.x) <= 1 && Math.abs(q.y - me.y) <= 1) {
+      active[q.kind] = POWERS[q.kind].time;
+      if (q.kind === 'shield') me.shield = Math.max(me.shield, POWERS.shield.time);
+      floats.push({ x: q.x + .5, y: q.y - .5, t: 1.6, txt: POWERS[q.kind].label, big: true });
+      for (let k = 0; k < 16; k++) burst(q.x + .5, q.y + .5, POWERS[q.kind].color);
+      pickups.splice(i, 1);
+    } else if (q.t <= 0) pickups.splice(i, 1);
+  }
+  if (pct(me) >= L.goal) finish(true);
+}
+
+/* ---------- input ---------- */
+const KEYMAP = { ArrowRight: 0, KeyD: 0, ArrowDown: 1, KeyS: 1, ArrowLeft: 2, KeyA: 2, ArrowUp: 3, KeyW: 3 };
+let drag = null, usingTouch = matchMedia('(pointer: coarse)').matches;
+function clearInput() { if (me) me.queue = []; drag = null; }
+function turn(d) {
+  const q = me.queue, last = q.length ? q[q.length - 1] : me.dir;
+  if ((d !== last || ready) && q.length < 2) q.push(d);
+}
+addEventListener('keydown', e => {
+  if (mode !== 'play') { if (e.repeat && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault(); }
+  if (e.code === 'KeyP' || e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); return; }
+  if (mode === 'play' && e.code in KEYMAP) { e.preventDefault(); if (!e.repeat) turn(KEYMAP[e.code]); }
+});
+const mainWay = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
+function mouseSteer(e) {                          // hold the mouse button: walk toward the pointer
+  const s = toScreen(drawX(me) + .5, drawY(me) + .5), dx = e.clientX - s.x, dy = e.clientY - s.y;
+  if (Math.hypot(dx, dy) < 20) return;
+  const d = mainWay(dx, dy); if (d !== me.dir || ready) me.queue = [d];
+}
+addEventListener('pointerdown', e => {
+  if (mode !== 'play' || e.target.closest('button, a')) return;
+  if (e.pointerType === 'mouse') { if (e.button === 0) { drag = { id: e.pointerId, mouse: true }; mouseSteer(e); } return; }
+  usingTouch = true; drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId || mode !== 'play') return;
+  if (drag.mouse) { mouseSteer(e); return; }
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;     // slide a finger any way to turn
+  if (Math.hypot(dx, dy) > 22) { turn(mainWay(dx, dy)); drag.x = e.clientX; drag.y = e.clientY; }
+});
+const up = e => { if (drag && drag.id === e.pointerId) drag = null; };
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+addEventListener('blur', () => { if (mode === 'play') pause(); });
+addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- drawing ---------- */
+function flower(g, x, y, r, col, petals, mid) {
+  g.fillStyle = col;
+  for (let k = 0; k < petals; k++) { const a = k / petals * TAU; g.beginPath(); g.arc(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6, r * .45, 0, TAU); g.fill(); }
+  g.fillStyle = mid; g.beginPath(); g.arc(x, y, r * .38, 0, TAU); g.fill();
+}
+const TS = 64;
+function makeTile(paint) { const c = document.createElement('canvas'); c.width = c.height = TS; paint(c.getContext('2d')); return c; }
+const mudTiles = [0, 1].map(k => makeTile(g => {
+  g.fillStyle = k ? '#8a6242' : '#92694a'; g.fillRect(0, 0, TS, TS);
+  g.fillStyle = 'rgba(60,35,15,.22)'; for (const [x, y, r] of k ? [[16, 20, 4], [46, 44, 5]] : [[40, 14, 3], [20, 48, 4]]) { g.beginPath(); g.ellipse(x, y, r * 1.5, r, 0, 0, TAU); g.fill(); }
+}));
+for (const c of CHARS) c.tiles = [0, 1].map(k => makeTile(g => {
+  g.fillStyle = c.land; g.fillRect(0, 0, TS, TS);
+  if (k) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, 0, TS, TS); flower(g, 32, 32, 15, c.flower, c.petals, c.dark); }
+  else { g.strokeStyle = c.dark; g.globalAlpha = .35; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(24, 42); g.lineTo(20, 30); g.moveTo(30, 42); g.lineTo(32, 28); g.moveTo(36, 42); g.lineTo(43, 31); g.stroke(); }
+}));
+function tileFor(c) { const x = c % GW, y = (c / GW) | 0, k = (x + y) & 1; return owner[c] ? players[owner[c] - 1].ch.tiles[k] : mudTiles[k]; }
+function paintCell(c) { bctx.drawImage(tileFor(c), (c % GW) * BP, ((c / GW) | 0) * BP, BP, BP); }
+let painted = null;
+function repaint() {                              // only redraw the cells that changed
+  if (!painted || painted.board !== board) painted = { board, who: new Uint8Array(N) };
+  for (let c = 0; c < N; c++) if (painted.who[c] !== owner[c]) { painted.who[c] = owner[c]; paintCell(c); }
+}
+
+// Every critter is drawn around (0,0), about 1 unit big.
+function critter(g, c, dir, t) {
+  const E = (x, y, rx, ry, col, r) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, r || 0, 0, TAU); g.fill(); };
+  const lx = DX[dir] * .07, ly = DY[dir] * .07;
+  const eyes = (y, gap, r) => { for (const s of [-1, 1]) { E(s * gap, y, r, r, '#fff'); E(s * gap + lx, y + ly, r * .55, r * .55, '#222'); } };
+  const smile = (y, w) => { g.strokeStyle = '#3b2415'; g.lineWidth = .05; g.lineCap = 'round'; g.beginPath(); g.arc(0, y, w, .3, Math.PI - .3); g.stroke(); };
+  const n = c.name, flap = Math.sin(t * 22) * .12;
+  E(0, .52, .5, .16, 'rgba(0,0,0,.25)');
+  if (n === 'Robot') {
+    g.strokeStyle = '#3a3f4a'; g.lineWidth = .07; g.beginPath(); g.moveTo(0, -.45); g.lineTo(0, -.72); g.stroke(); E(0, -.76, .1, .1, '#ff4d3d');
+    g.fillStyle = '#2aa5a0'; g.beginPath(); g.roundRect(-.52, -.48, 1.04, .98, .28); g.fill();
+    g.fillStyle = '#12302f'; g.beginPath(); g.roundRect(-.39, -.3, .78, .5, .18); g.fill();
+    E(-.17 + lx, -.05 + ly, .1, .13, '#9dfff5'); E(.17 + lx, -.05 + ly, .1, .13, '#9dfff5');
+  } else if (n === 'Bee') {
+    E(-.45, -.38, .3, .2 + flap, 'rgba(255,255,255,.85)', .5); E(.45, -.38, .3, .2 + flap, 'rgba(255,255,255,.85)', -.5);
+    E(0, 0, .5, .5, '#ffc928'); g.save(); g.beginPath(); g.arc(0, 0, .5, 0, TAU); g.clip(); g.fillStyle = '#3b2a12'; g.fillRect(-.6, .16, 1.2, .13); g.fillRect(-.6, .38, 1.2, .13); g.restore();
+    eyes(-.12, .19, .14);
+  } else if (n === 'Ladybug') {
+    E(0, -.36, .34, .26, '#2b2222'); E(0, .04, .53, .48, '#e23b2a'); g.strokeStyle = '#2b2222'; g.lineWidth = .06; g.beginPath(); g.moveTo(0, -.3); g.lineTo(0, .52); g.stroke();
+    for (const [x, y] of [[-.28, .05], [.28, .05], [-.2, .32], [.2, .32]]) E(x, y, .09, .09, '#2b2222'); eyes(-.36, .16, .12);
+  } else if (n === 'Frog') {
+    E(-.28, -.4, .2, .2, '#5fb82e'); E(.28, -.4, .2, .2, '#5fb82e'); E(0, .04, .55, .47, '#5fb82e'); E(0, .22, .36, .22, '#c6ee9c'); eyes(-.42, .28, .14); smile(0, .24);
+  } else if (n === 'Bunny') {
+    for (const s of [-1, 1]) { E(s * .22, -.62, .13, .34, '#fff', s * .15); E(s * .22, -.6, .06, .24, '#ffa8cf', s * .15); }
+    E(0, .02, .5, .47, '#fff'); eyes(-.06, .19, .11); E(0, .12, .07, .05, '#ff6fae'); smile(.14, .11);
+  } else {
+    for (const s of [-1, 1]) { E(s * .4, -.18, .34 - Math.abs(flap), .34, '#8a56e8', s * .4); E(s * .34, .26, .25 - Math.abs(flap), .24, '#ffa62b', s * -.4); E(s * .42, -.18, .12, .13, '#ffe04d'); }
+    E(0, .08, .16, .42, '#4a2a78'); E(0, -.3, .24, .22, '#6b43a8'); eyes(-.31, .11, .1);
+  }
+}
+function powerIcon(g, kind, r) {
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+  g.fillStyle = POWERS[kind].color; g.beginPath(); g.arc(0, 0, r * .84, 0, TAU); g.fill();
+  g.save(); g.scale(r, r); g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = .12; g.lineJoin = 'round';
+  if (kind === 'eagle') {
+    g.beginPath(); g.moveTo(-.62, 0); g.quadraticCurveTo(0, -.62, .62, 0); g.quadraticCurveTo(0, .62, -.62, 0); g.fill();
+    g.fillStyle = POWERS.eagle.color; g.beginPath(); g.arc(0, 0, .24, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(.08, -.08, .08, 0, TAU); g.fill();
+  } else if (kind === 'zoom') {
+    g.beginPath(); g.moveTo(.12, -.62); g.lineTo(-.38, .1); g.lineTo(-.04, .1); g.lineTo(-.14, .62); g.lineTo(.38, -.14); g.lineTo(.04, -.14); g.closePath(); g.fill();
+  } else {
+    g.beginPath(); g.moveTo(0, -.6); g.quadraticCurveTo(.3, -.4, .5, -.4); g.quadraticCurveTo(.52, .3, 0, .62); g.quadraticCurveTo(-.52, .3, -.5, -.4); g.quadraticCurveTo(-.3, -.4, 0, -.6); g.fill();
+  }
+  g.restore();
+}
+const drawX = p => lerp(p.px, p.x, p.t), drawY = p => lerp(p.py, p.y, p.t);
+let cell = 40, offX = 0, offY = 0;
+const toScreen = (x, y) => ({ x: offX + x * cell, y: offY + y * cell });
+function text(s, x, y, size, col, align) {
+  ctx.font = `700 ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = size * .28; ctx.strokeStyle = 'rgba(40,20,50,.88)'; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+function box(x, y, w, h, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+function fitText(s, size, max) { ctx.font = `700 ${size}px ${FONT}`; return Math.min(size, size * max / ctx.measureText(s).width); }
+
+function draw(dt) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#3f7d3a'; ctx.fillRect(0, 0, VW, VH);
+  // the camera follows you, and EAGLE EYE slides it out to show the whole garden
+  view += ((active.eagle ? 1 : 0) - view) * Math.min(1, dt * 4); if (view < .002) view = 0;
+  camX += (drawX(me) + .5 - camX) * Math.min(1, dt * 9); camY += (drawY(me) + .5 - camY) * Math.min(1, dt * 9);
+  const near = clamp(Math.sqrt(VW * VH) / 19, 24, 58), top = 62, far = Math.min(VW / (GW + 2), (VH - top - 8) / (GH + 2));
+  cell = near * Math.pow(far / near, view);
+  offX = VW / 2 - lerp(camX, GW / 2, view) * cell; offY = lerp(VH / 2, top + (VH - top) / 2, view) - lerp(camY, GH / 2, view) * cell;
+
+  // fence, then the ground
+  const bw = GW * cell, bh = GH * cell, f = cell * .5;
+  box(offX - f, offY - f, bw + f * 2, bh + f * 2, f * .6, '#7a5230'); box(offX - f * .5, offY - f * .5, bw + f, bh + f, f * .3, '#c89558');
+  const x0 = clamp(Math.floor(-offX / cell), 0, GW), x1 = clamp(Math.ceil((VW - offX) / cell), 0, GW);
+  const y0 = clamp(Math.floor(-offY / cell), 0, GH), y1 = clamp(Math.ceil((VH - offY) / cell), 0, GH);
+  if (cell * dpr <= 20) ctx.drawImage(board, offX, offY, bw, bh);
+  else for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const X = Math.floor(offX + x * cell), Y = Math.floor(offY + y * cell);
+    ctx.drawImage(tileFor(idx(x, y)), X, Y, Math.floor(offX + (x + 1) * cell) - X, Math.floor(offY + (y + 1) * cell) - Y);
+  }
+  // a hedge around every garden
+  for (const p of players) {
+    ctx.strokeStyle = p.ch.dark; ctx.lineWidth = Math.max(1.5, cell * .13); ctx.lineCap = 'round'; ctx.beginPath();
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (owner[idx(x, y)] === p.id) {
+      const X = offX + x * cell, Y = offY + y * cell;
+      if (x === 0 || owner[idx(x - 1, y)] !== p.id) { ctx.moveTo(X, Y); ctx.lineTo(X, Y + cell); }
+      if (x === GW - 1 || owner[idx(x + 1, y)] !== p.id) { ctx.moveTo(X + cell, Y); ctx.lineTo(X + cell, Y + cell); }
+      if (y === 0 || owner[idx(x, y - 1)] !== p.id) { ctx.moveTo(X, Y); ctx.lineTo(X + cell, Y); }
+      if (y === GH - 1 || owner[idx(x, y + 1)] !== p.id) { ctx.moveTo(X, Y + cell); ctx.lineTo(X + cell, Y + cell); }
+    }
+    ctx.stroke();
+  }
+  // trails: a path of little seedlings
+  for (const p of players) if (p.trail.length) {
+    const path = () => {
+      ctx.beginPath(); let last = null;
+      const pts = p.trail.map(c => [c % GW + .5, ((c / GW) | 0) + .5]);
+      if (p.t < 1) { pts.pop(); if (trail[idx(p.px, p.py)] === p.id || p.trail.length) pts.push([p.px + .5, p.py + .5]); }
+      pts.push([drawX(p) + .5, drawY(p) + .5]);
+      for (const [x, y] of pts) { const s = toScreen(x, y); if (last) ctx.lineTo(s.x, s.y); else ctx.moveTo(s.x, s.y); last = s; }
+      ctx.stroke();
+    };
+    ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = p.ch.dark; ctx.lineWidth = cell * .62; path();
+    ctx.strokeStyle = p.ch.land; ctx.lineWidth = cell * .42; path();
+    if (cell > 14) for (const c of p.trail) { const s = toScreen(c % GW + .5, ((c / GW) | 0) + .5); if (s.x > -cell && s.y > -cell && s.x < VW + cell && s.y < VH + cell) flower(ctx, s.x, s.y, cell * .15, p.ch.flower, p.ch.petals, p.ch.dark); }
+  }
+  for (const q of pickups) {
+    if (q.t < 4 && Math.sin(q.t * 14) < -.3) continue;
+    const s = toScreen(q.x + .5, q.y + .5); ctx.save(); ctx.translate(s.x, s.y + Math.sin(clock * 4 + q.x) * cell * .1); powerIcon(ctx, q.kind, Math.max(11, cell * .72)); ctx.restore();
+  }
+  // the critters
+  const big = Math.max(cell * 1.15, 17);
+  for (const p of players.slice().reverse()) if (p.alive) {
+    const s = toScreen(drawX(p) + .5, drawY(p) + .5);
+    if (s.x < -big * 2 || s.y < -big * 2 || s.x > VW + big * 2 || s.y > VH + big * 2) continue;
+    if (p === me && active.zoom) for (let k = 1; k < 4; k++) { ctx.globalAlpha = .25; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x - DX[p.dir] * k * big * .35, s.y - DY[p.dir] * k * big * .35, big * (.42 - k * .08), 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.save(); ctx.translate(s.x, s.y - big * .12); ctx.scale(big, big); critter(ctx, p.ch, p.dir, clock + p.id); ctx.restore();
+    if (safe(p) && (p.shield > 1.2 || Math.sin(p.shield * 26) > 0)) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, big * .08); ctx.fillStyle = 'rgba(150,255,200,.28)';
+      ctx.beginPath(); ctx.arc(s.x, s.y - big * .1, big * (.86 + Math.sin(clock * 8) * .03), 0, TAU); ctx.fill(); ctx.stroke();
+    }
+    if (p === me && view > .4) text('YOU', s.x, s.y - big * 1.25, 14, '#fff', 'center');
+  }
+  for (const p of parts) { const s = toScreen(p.x, p.y); ctx.globalAlpha = Math.max(0, p.t / p.life); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(s.x, s.y, p.r * cell, 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  for (const o of floats) {
+    const s = toScreen(o.x, o.y), size = fitText(o.txt, o.big ? 28 : 20, VW - 30); ctx.globalAlpha = Math.min(1, o.t * 2);
+    const half = ctx.measureText(o.txt).width / 2 + 12; text(o.txt, VW > half * 2 ? clamp(s.x, half, VW - half) : VW / 2, clamp(s.y, 130, VH - 30), size, '#ffe9a8', 'center');
+  }
+  ctx.globalAlpha = 1;
+  hud();
+}
+function heart(x, y, r, on) {
+  ctx.fillStyle = on ? '#ff5470' : 'rgba(40,20,50,.45)'; ctx.strokeStyle = 'rgba(40,20,50,.88)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x, y + r); ctx.bezierCurveTo(x - r * 1.9, y - r * .2, x - r * .9, y - r * 1.4, x, y - r * .4); ctx.bezierCurveTo(x + r * .9, y - r * 1.4, x + r * 1.9, y - r * .2, x, y + r); ctx.stroke(); ctx.fill();
+}
+function hud() {
+  // between the Home and Pause buttons: how much garden you have, and the goal
+  const left = homeBtn.offsetLeft + homeBtn.offsetWidth + 12, right = VW - 62, w = Math.min(360, right - left), x = (left + right) / 2 - w / 2;
+  const mine = pct(me), k = Math.min(1, mine / L.goal);
+  box(x, 12, w, 34, 17, 'rgba(40,20,50,.88)');
+  if (k > 0) box(x + 4, 16, Math.max(26, (w - 8) * k), 26, 13, me.ch.dark);
+  const label = `Your garden: ${Math.floor(mine)}% of ${L.goal}%`, short = `${Math.floor(mine)}% of ${L.goal}%`;
+  ctx.font = `700 16px ${FONT}`; text(ctx.measureText(label).width < w - 24 ? label : short, x + w / 2, 30, 16, '#fff', 'center');
+  for (let i = 0; i < SETTINGS.hearts; i++) heart(24 + i * 30, 74, 10, i < hearts);
+  // everyone's gardens
+  players.slice().sort((a, b) => b.land - a.land).forEach((p, i) => {
+    const y = 74 + i * 22;
+    text(`${p === me ? 'YOU' : p.ch.name} ${p.alive ? Math.floor(pct(p)) + '%' : 'away'}`, VW - 34, y, 14, p === me ? '#ffe9a8' : '#fff', 'right');
+    ctx.fillStyle = p.ch.land; ctx.strokeStyle = 'rgba(40,20,50,.88)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(VW - 20, y, 7, 0, TAU); ctx.stroke(); ctx.fill();
+  });
+  // power-up timers
+  let i = 0; for (const a in active) {
+    const y = 100 + i++ * 30; box(12, y, 138, 25, 12, 'rgba(40,20,50,.88)'); box(15, y + 3, Math.max(19, 132 * active[a] / POWERS[a].time), 19, 9, POWERS[a].color);
+    text(POWERS[a].label.replace('!', ''), 81, y + 13, 12, '#fff', 'center');
+  }
+  if (mode !== 'play') return;
+  if (ready) {
+    const s = usingTouch ? 'Slide your finger to go!' : 'Press an arrow key to go!';
+    text(s, VW / 2, VH * .72, fitText(s, 30, VW - 40) * (1 + Math.sin(performance.now() / 200) * .03), '#ffe9a8', 'center');
+  }
+  if (tipTime > 0) { ctx.globalAlpha = Math.min(1, tipTime); text(L.tip, VW / 2, VH * .84, fitText(L.tip, 22, VW - 30), '#fff', 'center'); ctx.globalAlpha = 1; }
+}
+
+/* ---------- screens ---------- */
+const starText = n => '★'.repeat(n) + `<span class="off">${'★'.repeat(3 - n)}</span>`;
+function show(html) {
+  card.innerHTML = html; overlay.hidden = false; pauseBtn.hidden = true; clearInput(); overlay.scrollTop = 0;
+  card.querySelectorAll('canvas[data-c]').forEach(c => { const g = c.getContext('2d'); g.translate(48, 56); g.scale(58, 58); critter(g, CHARS[+c.dataset.c], 0, 0); });
+  card.querySelectorAll('canvas[data-p]').forEach(c => { const g = c.getContext('2d'); g.translate(32, 32); powerIcon(g, c.dataset.p, 30); });
+  const b = card.querySelector('[data-main]'); if (b) b.focus({ preventScroll: true });
+}
+card.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'level') startLevel(+b.dataset.i);
+  else if (a === 'char') { save.char = +b.dataset.i; store(); menu(); }
+  else if (a === 'menu') menu();
+  else if (a === 'resume') resume();
+});
+pauseBtn.addEventListener('click', pause);
+function menu() {
+  mode = 'menu';
+  const open = Math.min(save.stars.filter(s => s > 0).length, LEVELS.length - 1);
+  show(`<h1>Garden Grab</h1><p>A game by Shiloh</p>
+    <p class="how">Leave your garden, draw a loop, and come back home. Everything inside turns into your flowers!
+      Cross a critter's trail to send it away, but don't let anyone cross yours.</p>
+    <p class="how">${usingTouch ? 'Slide your finger to turn.' : 'Turn with the <kbd>arrow keys</kbd>, or hold the mouse button where you want to go.'}</p>
+    <div class="chars">${CHARS.map((c, i) => `<button data-act="char" data-i="${i}" aria-pressed="${i === save.char}"><canvas width="96" height="100" data-c="${i}"></canvas>${c.name}</button>`).join('')}</div>
+    <div class="powers">${Object.keys(POWERS).map(k => `<span><canvas width="64" height="64" data-p="${k}"></canvas>${POWERS[k].say}</span>`).join('')}</div>
+    <div class="levels">${LEVELS.map((l, i) => {
+      const s = save.stars[i] || 0;
+      return `<button data-act="level" data-i="${i}" ${i > open ? 'disabled' : ''} ${i === open ? 'data-main' : ''}>${i + 1}. ${l.name}<small>${i > open ? '🔒' : '★'.repeat(s)}</small></button>`;
+    }).join('')}</div>`);
+}
+function pause() { mode = 'pause'; show(`<h2>Paused</h2><div class="row"><button data-act="resume" data-main>Keep playing</button><button data-act="level" data-i="${levelIndex}">Start over</button><button data-act="menu">All levels</button></div>`); }
+function resume() { mode = 'play'; overlay.hidden = true; pauseBtn.hidden = false; clearInput(); if (document.activeElement) document.activeElement.blur(); }
+function finish(won) {
+  mode = 'end';
+  const mine = Math.floor(pct(me));
+  if (!won) {
+    show(`<h2>Out of hearts!</h2><p>Your garden got to ${mine}%. You need ${L.goal}%. ${mine > L.goal * .7 ? 'So close! Try again!' : 'Small loops are safer. Give it another try!'}</p>
+      <div class="row"><button data-act="level" data-i="${levelIndex}" data-main>Try again</button><button data-act="menu">All levels</button></div>`);
+    return;
+  }
+  const stars = clamp(hearts, 1, 3), last = levelIndex === LEVELS.length - 1;
+  save.stars[levelIndex] = Math.max(save.stars[levelIndex] || 0, stars); store();
+  show(`<h2>${last ? 'You are the garden champion!' : 'What a beautiful garden!'}</h2><div class="stars">${starText(stars)}</div>
+    <p>You grew ${mine}% of the garden. Keep all your hearts to get 3 stars!</p>
+    <div class="row">${last ? '' : `<button data-act="level" data-i="${levelIndex + 1}" data-main>Next level</button>`}
+    <button data-act="level" data-i="${levelIndex}">Play again</button><button data-act="menu" ${last ? 'data-main' : ''}>All levels</button></div>`);
+}
+
+/* ---------- go! ---------- */
+let prev = 0;
+function frame(t) {
+  const dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t;
+  for (let left = dt; left > 0 && mode === 'play';) { const s = Math.min(left, 1 / 60); step(s); left -= s; }
+  draw(dt); requestAnimationFrame(frame);
+}
+// Lets us play-test from the browser console.
+window.GG = { start: startLevel, step, draw, turn, knock, claim, findWay, LEVELS, SETTINGS, save, get s() { return { mode, me, players, owner, trail, pickups, active, hearts, ready, L, GW, GH, cell, view, pct: pct(me), clock }; } };
+startLevel(0); menu(); requestAnimationFrame(frame);
+})();
+</script>
+<script src="../../counter.js" defer></script>
+</body>
+</html>
