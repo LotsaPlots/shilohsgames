@@ -9,6 +9,9 @@ Hosted on GitHub Pages from `main` of LotsaPlots/shilohsgames; `CNAME` holds the
 - `games/<game-name>/index.html`: one folder per game, self-contained.
 - `counter.js`: visitor counter (GoatCounter). Every page loads it just before `</body>`;
   games use `<script src="../../counter.js" defer></script>`.
+- `sitemap.xml`, `robots.txt`: for search engines. Add every new game to the sitemap, and give
+  its page a description and canonical link like the other games have.
+- `<32 letters and numbers>.txt`: IndexNow key, lets us tell Bing about new pages. Public on purpose.
 
 ## Rules for every game
 - **Home button, always on screen.** Every game has a fixed Home button (top-left,
